@@ -623,7 +623,6 @@ def main_dashboard() -> None:
         devices = get_connected_devices()
         active = [d for d in devices if d["status"] == "device"]
         if active:
-            # Fetch model name for primary device
             model, _, _ = run_on_device(["shell", "getprop", "ro.product.model"], active[0]["id"])
             battery, _, _ = run_on_device(["shell", "dumpsys", "battery"], active[0]["id"])
             level = "80%"
@@ -631,9 +630,9 @@ def main_dashboard() -> None:
                 if "level:" in l:
                     level = l.split(":")[-1].strip() + "%"
             model_str = f" [{model.strip()} · Battery {level}]" if model else ""
-            device_line = f"DEVICE  {UIColors.GREEN}● {active[0]['id']}{UIColors.RESET} {UIColors.DIM}{model_str}{UIColors.RESET}"
+            device_line = f"{UIColors.WHITE}DEVICE  {UIColors.BRIGHT_WHITE}● {active[0]['id']}{model_str}{UIColors.RESET}"
         else:
-            device_line = f"DEVICE  {UIColors.YELLOW}○ No device connected (select Wireless Debugging below){UIColors.RESET}"
+            device_line = f"{UIColors.WHITE}DEVICE  ○ No device connected (select Wireless Debugging below){UIColors.RESET}"
 
         categories = [
             {

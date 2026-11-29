@@ -1,6 +1,6 @@
 """
-Interactive keyboard navigation and modern neo-minimalist styling for adblab.
-Features hairline dividers, category grouping, subtle glyphs, and arrow-key controls.
+Interactive keyboard navigation and modern styling for adblab.
+Color Theme: Crisp white for all non-selected elements; vibrant red for selected item.
 """
 
 from __future__ import annotations
@@ -75,13 +75,11 @@ def read_key() -> str:
 
 class UIColors:
     ENABLED = sys.stdout.isatty() and (os.name != "nt" or "WT_SESSION" in os.environ or "TERM" in os.environ)
-    CYAN = "\033[96m" if ENABLED else ""
-    GREEN = "\033[92m" if ENABLED else ""
-    YELLOW = "\033[93m" if ENABLED else ""
-    RED = "\033[91m" if ENABLED else ""
     WHITE = "\033[97m" if ENABLED else ""
+    BRIGHT_WHITE = "\033[1;97m" if ENABLED else ""
+    RED = "\033[91m" if ENABLED else ""
+    BRIGHT_RED = "\033[1;91m" if ENABLED else ""
     BOLD = "\033[1m" if ENABLED else ""
-    DIM = "\033[90m" if ENABLED else ""  # Hairline muted grey
     RESET = "\033[0m" if ENABLED else ""
 
 
@@ -92,21 +90,10 @@ def render_neo_menu(
     selected_flat_idx: int = 0,
 ) -> int:
     """
-    Renders Variation 1: The Modern Neo-Minimalist interface.
-    categories format:
-    [
-        {
-            "header": "CONNECTIVITY",
-            "items": [
-                {"label": "Wireless Debugging", "desc": "Scan Wi-Fi, pair code & connect", "id": "wireless"},
-                ...
-            ]
-        },
-        ...
-    ]
-    Returns the flat index of the selected item, or -1 on ESC/q.
+    Renders the menu where:
+    - All text, headers, and dividers are crisp clean WHITE
+    - Only the currently selected active row is highlighted in vibrant RED
     """
-    # Flatten items for linear index calculation
     flat_items = []
     for cat in categories:
         for item in cat["items"]:
@@ -117,19 +104,18 @@ def render_neo_menu(
 
     idx = max(0, min(selected_flat_idx, len(flat_items) - 1))
 
-    # Hide cursor
     if sys.stdout.isatty():
         sys.stdout.write("\033[?25l")
         sys.stdout.flush()
 
-    divider = f"{UIColors.DIM}{'─' * 65}{UIColors.RESET}"
+    divider = f"{UIColors.WHITE}{'─' * 65}{UIColors.RESET}"
 
     try:
         while True:
             os.system("cls" if os.name == "nt" else "clear")
 
-            # Header
-            print(f"  {UIColors.BOLD}{UIColors.WHITE}{title}{UIColors.RESET}")
+            # Header in pure white
+            print(f"  {UIColors.BRIGHT_WHITE}{title}{UIColors.RESET}")
             print(f"  {divider}")
             print(f"  {device_line}")
             print(f"  {divider}\n")
@@ -139,7 +125,7 @@ def render_neo_menu(
             for cat in categories:
                 header = cat.get("header")
                 if header:
-                    print(f"  {UIColors.BOLD}{UIColors.DIM}{header}{UIColors.RESET}")
+                    print(f"  {UIColors.BRIGHT_WHITE}{header}{UIColors.RESET}")
 
                 for item in cat["items"]:
                     label = item["label"]
@@ -148,23 +134,24 @@ def render_neo_menu(
                     pad_str = " " * max(1, pad)
 
                     if current_flat == idx:
-                        # Selected item highlight
-                        pointer = f"{UIColors.CYAN}❯{UIColors.RESET}"
-                        lbl_styled = f"{UIColors.BOLD}{UIColors.WHITE}{label}{UIColors.RESET}"
-                        desc_styled = f"{UIColors.CYAN}{desc}{UIColors.RESET}"
+                        # ACTIVE ROW: ONLY SELECTED IS HIGHLIGHTED IN RED
+                        pointer = f"{UIColors.BRIGHT_RED}❯{UIColors.RESET}"
+                        lbl_styled = f"{UIColors.BRIGHT_RED}{label}{UIColors.RESET}"
+                        desc_styled = f"{UIColors.RED}{desc}{UIColors.RESET}"
                         print(f"  {pointer} {lbl_styled}{pad_str}{desc_styled}")
                     else:
-                        lbl_styled = f"{UIColors.DIM}{label}{UIColors.RESET}"
-                        desc_styled = f"{UIColors.DIM}{desc}{UIColors.RESET}"
+                        # ALL OTHER ROWS: PURE WHITE
+                        lbl_styled = f"{UIColors.WHITE}{label}{UIColors.RESET}"
+                        desc_styled = f"{UIColors.WHITE}{desc}{UIColors.RESET}"
                         print(f"    {lbl_styled}{pad_str}{desc_styled}")
 
                     current_flat += 1
 
                 print()
 
-            # Footer
+            # Footer in clean white
             print(f"  {divider}")
-            print(f"  {UIColors.DIM}[↑/↓] Navigate  ·  [Enter] Select  ·  [Esc/q] Quit{UIColors.RESET}\n")
+            print(f"  {UIColors.WHITE}[↑/↓] Navigate  ·  [Enter] Select  ·  [Esc/q] Quit{UIColors.RESET}\n")
 
             key = read_key()
             if key == "UP":
