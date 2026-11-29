@@ -345,14 +345,11 @@ def render_dashboard_ui(
             L_W = 26 if W < 90 else 28
             R_W = W - 2 - L_W
 
-            b1 = int((W - 3) * 0.42)
-            b2 = (W - 3) - b1
-
             pad_left = " " * max(0, (cols - W) // 2)
 
             # Telemetry formatting
             is_connected = device_info.get("connected", False)
-            dev_id = device_info.get("id", "No device connected")
+            dev_id = device_info.get("id", "No device")
             model = device_info.get("model", "None")
             conn_type = device_info.get("connection", "USB (TCP/IP Ready)")
             adb_stat = device_info.get("status", "Offline")
@@ -360,12 +357,12 @@ def render_dashboard_ui(
             selinux = device_info.get("selinux", "Enforcing")
 
             telemetry_lines = [
-                f" {UIColors.WHITE_BOLD}[PHONE]{UIColors.RESET} {UIColors.DIM}Model    :{UIColors.RESET} {UIColors.WHITE}{model}{UIColors.RESET}",
-                f"         {UIColors.DIM}Connect  :{UIColors.RESET} {UIColors.CYAN}{conn_type}{UIColors.RESET}",
+                f" {UIColors.WHITE_BOLD}[PHONE]{UIColors.RESET} {UIColors.DIM}Device   :{UIColors.RESET} {UIColors.WHITE}{dev_id[:16]}{UIColors.RESET}",
+                f"         {UIColors.DIM}Model    :{UIColors.RESET} {UIColors.WHITE}{model[:16]}{UIColors.RESET}",
+                f"         {UIColors.DIM}Connect  :{UIColors.RESET} {UIColors.CYAN}{conn_type[:16]}{UIColors.RESET}",
                 f"         {UIColors.DIM}Status   :{UIColors.RESET} {UIColors.GREEN if is_connected else UIColors.RED}{adb_stat}{UIColors.RESET}",
                 f"         {UIColors.DIM}Battery  :{UIColors.RESET} {UIColors.GREEN if is_connected else UIColors.DIM}{battery}{UIColors.RESET}",
                 f"         {UIColors.DIM}Security :{UIColors.RESET} {UIColors.YELLOW}{selinux}{UIColors.RESET}",
-                "",
                 "",
             ]
 
@@ -455,29 +452,7 @@ def render_dashboard_ui(
                 lines.append(f"{pad_left}{left_str}  {right_str}")
             lines.append(f"{pad_left}{UIColors.CYAN_BORDER}╰{'─' * (L_W - 2)}╯{UIColors.RESET}  {UIColors.CYAN_BORDER}╰{'─' * (R_W - 2)}╯{UIColors.RESET}")
 
-            # 4. Bottom Info Box
-            quick_info = [
-                f"{UIColors.CYAN}(i) Quick Info{UIColors.RESET}",
-                f"{UIColors.DIM}Device     :{UIColors.RESET} {UIColors.WHITE}{dev_id}{UIColors.RESET}",
-                f"{UIColors.DIM}ADB Status :{UIColors.RESET} {UIColors.GREEN if is_connected else UIColors.RED}{adb_stat}{UIColors.RESET}",
-                f"{UIColors.DIM}Connection :{UIColors.RESET} {UIColors.CYAN}{conn_type}{UIColors.RESET}",
-            ]
-
-            tips = [
-                f"{UIColors.YELLOW}(*) Security & Ops Tip{UIColors.RESET}",
-                f"{UIColors.WHITE}Press {UIColors.CYAN}[1-{len(curr_actions)}]{UIColors.WHITE} or {UIColors.CYAN}[Enter]{UIColors.WHITE} to run action directly.{UIColors.RESET}",
-                f"{UIColors.DIM}Use {UIColors.CYAN}[Tab]{UIColors.DIM} or {UIColors.CYAN}[←/→]{UIColors.DIM} to toggle sidebar and action panel.{UIColors.RESET}",
-                f"{UIColors.DIM}Press {UIColors.CYAN}[q]{UIColors.DIM} or {UIColors.CYAN}[Esc]{UIColors.DIM} to return or quit cleanly.{UIColors.RESET}",
-            ]
-
-            lines.append(f"{pad_left}{UIColors.CYAN_BORDER}╭{'─' * (W - 2)}╮{UIColors.RESET}")
-            for q, t in zip(quick_info, tips):
-                c1 = fit_to_width(f" {q}", b1)
-                c2 = fit_to_width(f" {t}", b2)
-                lines.append(f"{pad_left}{UIColors.CYAN_BORDER}│{UIColors.RESET}{c1}{UIColors.BORDER}│{UIColors.RESET}{c2}{UIColors.CYAN_BORDER}│{UIColors.RESET}")
-            lines.append(f"{pad_left}{UIColors.CYAN_BORDER}╰{'─' * (W - 2)}╯{UIColors.RESET}")
-
-            # 5. Bottom Status Bar
+            # 4. Bottom Status Bar
             nav_helper = f"{UIColors.CYAN}[↑/↓]{UIColors.RESET} {UIColors.WHITE}Navigate{UIColors.RESET}  {UIColors.BORDER}│{UIColors.RESET}  {UIColors.CYAN}[Enter]{UIColors.RESET} {UIColors.WHITE}Select{UIColors.RESET}  {UIColors.BORDER}│{UIColors.RESET}  {UIColors.CYAN}[Tab]{UIColors.RESET} {UIColors.WHITE}Switch Panel{UIColors.RESET}  {UIColors.BORDER}│{UIColors.RESET}  {UIColors.CYAN}[Esc/q]{UIColors.RESET} {UIColors.WHITE}Back{UIColors.RESET}"
             status_rt = f"{UIColors.GREEN}● adblab v{version}{UIColors.RESET} {UIColors.BORDER}│{UIColors.RESET} {UIColors.WHITE}Ready{UIColors.RESET}"
             stat_dash = W - visible_len(nav_helper) - visible_len(status_rt)
