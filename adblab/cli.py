@@ -19,6 +19,7 @@ from adblab.ui import (
     enter_alt_screen,
     leave_alt_screen,
     read_key,
+    render_dashboard_ui,
     render_neo_menu,
 )
 
@@ -887,50 +888,90 @@ def main_dashboard() -> None:
         print("  Please install Android SDK platform-tools or add adb to PATH.")
         sys.exit(1)
 
-    selected_index = 0
+    active_tab = 0
+    active_action = 0
+    focus_pane = "actions"
 
     while True:
         devices = get_connected_devices()
         active = [d for d in devices if d["status"] == "device"]
+        device_info: dict = {
+            "connected": bool(active),
+            "id": active[0]["id"] if active else "No device connected",
+            "model": "Unknown",
+            "connection": "USB (TCP/IP Ready)" if active else "None",
+            "status": "Online" if active else "Offline",
+            "battery": "N/A",
+            "selinux": "Enforcing",
+        }
+
         if active:
-            model, _, _ = run_on_device(["shell", "getprop", "ro.product.model"], active[0]["id"])
-            battery, _, _ = run_on_device(["shell", "dumpsys", "battery"], active[0]["id"])
+            target_id = active[0]["id"]
+            model_out, _, _ = run_on_device(["shell", "getprop", "ro.product.model"], target_id)
+            if model_out.strip():
+                device_info["model"] = model_out.strip()
+            
+            if ":" in target_id:
+                device_info["connection"] = "Wi-Fi TCP/IP"
+            else:
+                device_info["connection"] = "USB (TCP/IP Ready)"
+
+            batt_out, _, _ = run_on_device(["shell", "dumpsys", "battery"], target_id)
             level = "80%"
-            for l in battery.splitlines():
+            charging = ""
+            for l in batt_out.splitlines():
                 if "level:" in l:
                     level = l.split(":")[-1].strip() + "%"
-            model_str = f" [{model.strip()} · Battery {level}]" if model else ""
-            device_line = f"{UIColors.WHITE}DEVICE  {UIColors.BRIGHT_GREEN}● {active[0]['id']}{model_str}{UIColors.RESET}"
-        else:
-            device_line = f"{UIColors.WHITE}DEVICE  {UIColors.BRIGHT_RED}○ No device connected (select Wireless Debugging below){UIColors.RESET}"
+                if "status:" in l and "2" in l:
+                    charging = " (Charging)"
+            device_info["battery"] = f"{level}{charging}"
+
+            se_out, _, _ = run_on_device(["shell", "getenforce"], target_id)
+            if se_out.strip():
+                device_info["selinux"] = se_out.strip()
 
         categories = [
             {
-                "header": "CONNECTIVITY",
+                "id": "connectivity",
+                "title": "Connectivity",
+                "icon": "[*]",
+                "desc": "Manage device connections and network features",
                 "items": [
                     {"label": "Wireless Debugging", "desc": "Scan Wi-Fi, pair code & connect", "action": "wireless"},
-                    {"label": "Switch USB to TCP/IP", "desc": "Detach cable (port 5555)", "action": "tcpip"},
-                    {"label": "Disconnect Sessions", "desc": "Reset active wireless links", "action": "disconnect"},
+                    {"label": "Switch USB to TCP/IP", "desc": "Convert connection mode (port 5555)", "action": "tcpip"},
+                    {"label": "Disconnect Sessions", "desc": "Terminate active wireless sessions", "action": "disconnect"},
+                    {"label": "Manual Connect", "desc": "Connect directly to IP:Port", "action": "manual_connect"},
                 ]
             },
             {
-                "header": "SECURITY & FORENSICS",
+                "id": "security",
+                "title": "Security & Forensics",
+                "icon": "[#]",
+                "desc": "Inspect permissions, MITM proxy, custom CA & root check",
                 "items": [
-                    {"label": "Security Auditing", "desc": "Permissions, MITM HTTP proxy, custom CA cert", "action": "security"},
+                    {"label": "Security Auditing", "desc": "Permissions, MITM HTTP proxy, custom CA", "action": "security"},
                     {"label": "Forensics & RE", "desc": "APK puller, SharedPrefs/DB dump, root detection", "action": "forensics"},
+                    {"label": "APK Extractor & Puller", "desc": "Extract & pull installed application packages", "action": "apk_pull"},
+                    {"label": "Root & Sandbox Check", "desc": "Detect su binaries, test-keys, Magisk", "action": "root_detect"},
                 ]
             },
             {
-                "header": "SYSTEM & OPS",
+                "id": "system",
+                "title": "System & Operations",
+                "icon": "[%]",
+                "desc": "Manage installed packages, battery, storage and telemetry",
                 "items": [
                     {"label": "Device Telemetry", "desc": "Hardware specs, thermals, radio, reboot", "action": "telemetry"},
-                    {"label": "Application Manager", "desc": "Install APK, uninstall, freeze, clear", "action": "apps"},
+                    {"label": "Application Manager", "desc": "Install APK, uninstall, freeze, clear cache", "action": "apps"},
                     {"label": "Storage & File Transfer", "desc": "Push / pull files to /sdcard/", "action": "files"},
                     {"label": "Screen & Touch Automation", "desc": "Capture PNG, MP4, scrcpy, touch macros", "action": "screen"},
                 ]
             },
             {
-                "header": "DIAGNOSTICS",
+                "id": "diagnostics",
+                "title": "Diagnostics",
+                "icon": "[?]",
+                "desc": "Low-level system diagnostics, logs and shell access",
                 "items": [
                     {"label": "Interactive Shell", "desc": "Drop into Android Linux prompt", "action": "shell"},
                     {"label": "Live Logcat & Crashes", "desc": "Realtime buffer stream & error dump", "action": "logcat"},
@@ -940,44 +981,54 @@ def main_dashboard() -> None:
             }
         ]
 
-        choice = render_neo_menu(
-            f"adblab {__version__} · android diagnostics suite",
-            device_line,
-            categories,
-            selected_flat_idx=selected_index
+        tab_idx, act_idx, action = render_dashboard_ui(
+            version=__version__,
+            device_info=device_info,
+            categories=categories,
+            active_tab_idx=active_tab,
+            active_action_idx=active_action,
+            focus_pane=focus_pane,
         )
 
-        if choice in (-1, 12):
+        if action == "exit" or tab_idx == -1:
             print(f"\n  {UIColors.DIM}Exiting adblab.{UIColors.RESET}\n")
             break
 
-        selected_index = choice
+        active_tab = tab_idx
+        if act_idx >= 0:
+            active_action = act_idx
 
-        if choice == 0:
+        # Action dispatch
+        if action == "wireless":
             submenu_wireless()
-        elif choice == 1:
+        elif action == "tcpip":
             port = input("\n  Enter TCP port [default: 5555]: ").strip() or "5555"
             out, err, _ = run_adb(["tcpip", port])
             print(f"  {out or err}")
             press_enter_to_continue()
-        elif choice == 2:
+        elif action == "disconnect":
             out, err, _ = run_adb(["disconnect"])
             print(f"  {out or err}")
             press_enter_to_continue()
-        elif choice == 3:
+        elif action == "manual_connect":
+            addr = input("\n  Enter IP:Port (e.g. 192.168.1.50:38243): ").strip()
+            if addr:
+                out, err, _ = run_adb(["connect", addr])
+                print(f"  {out or err}")
+            press_enter_to_continue()
+        elif action == "security":
             submenu_security_audit()
-        elif choice == 4:
+        elif action == "forensics":
             submenu_forensics()
-        elif choice == 5:
+        elif action == "telemetry":
             submenu_device_info()
-        elif choice == 6:
+        elif action == "apps":
             submenu_app_manager()
-        elif choice == 7:
+        elif action == "files":
             submenu_file_manager()
-        elif choice == 8:
+        elif action == "screen":
             submenu_screen_tools()
-        elif choice == 9:
-            # Directly spawn shell
+        elif action == "shell":
             target = select_target_device()
             if target:
                 adb_path = find_adb()
@@ -988,14 +1039,25 @@ def main_dashboard() -> None:
                 enter_alt_screen()
             else:
                 press_enter_to_continue()
-        elif choice == 10:
+        elif action == "logcat":
             submenu_diagnostics()
-        elif choice == 11:
+        elif action == "restart_adb":
             print(f"\n  {UIColors.YELLOW}[*] Restarting ADB server...{UIColors.RESET}")
             run_adb(["kill-server"])
             time.sleep(1)
             run_adb(["start-server"])
             print(f"  {UIColors.GREEN}[+] ADB server restarted successfully.{UIColors.RESET}")
+            press_enter_to_continue()
+        elif action == "settings":
+            print(f"\n  {UIColors.PURPLE_BOLD}adblab · Settings{UIColors.RESET}")
+            print(f"  ADB Executable: {find_adb()}")
+            print("  Color Theme   : Cyber Neon (Emerald Green / Violet / Cyan)")
+            print(f"  Version       : {__version__}")
+            press_enter_to_continue()
+        elif action == "about":
+            print(f"\n  {UIColors.PURPLE_BOLD}adblab {__version__}{UIColors.RESET}")
+            print("  Android Diagnostics, Security Auditing & Operations Suite.")
+            print("  Crafted by Aditya Pidurkar <adityapidurkar01@gmail.com>")
             press_enter_to_continue()
 
 

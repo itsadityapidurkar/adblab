@@ -1,11 +1,13 @@
 """
-Interactive keyboard navigation and modern styling for adblab.
-Color Theme: Crisp white for all non-selected elements; vibrant red for selected item.
+Interactive keyboard navigation and modern cyber-dashboard styling for adblab.
+Faithfully recreates the two-pane neon cyber-aesthetic with ASCII Android mascot,
+device telemetry card, tabbed navigation, and quick info cards.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import sys
 from typing import Self
@@ -35,6 +37,8 @@ def read_key() -> str:
             return "ENTER"
         if ch == b"\x1b":
             return "ESC"
+        if ch == b"\t":
+            return "TAB"
         if ch == b"\x03":
             return "CTRL_C"
         try:
@@ -51,13 +55,15 @@ def read_key() -> str:
                 ch2 = sys.stdin.read(1)
                 if ch2 == "[":
                     ch3 = sys.stdin.read(1)
-                    mapping = {"A": "UP", "B": "DOWN", "C": "RIGHT", "D": "LEFT"}
+                    mapping = {"A": "UP", "B": "DOWN", "C": "RIGHT", "D": "LEFT", "Z": "BTAB"}
                     return mapping.get(ch3, "")
                 elif ch2 in ("\r", "\n", ""):
                     return "ESC"
                 return "ESC"
             elif ch in ("\r", "\n"):
                 return "ENTER"
+            elif ch == "\t":
+                return "TAB"
             elif ch == "\x03":
                 return "CTRL_C"
             elif ch in ("q", "Q"):
@@ -71,6 +77,10 @@ def read_key() -> str:
             return "UP"
         if line in ("d", "down"):
             return "DOWN"
+        if line in ("l", "left"):
+            return "LEFT"
+        if line in ("r", "right", "tab"):
+            return "RIGHT"
         if line in ("q", "quit", "b", "back"):
             return "ESC"
         return "ENTER"
@@ -80,14 +90,21 @@ class UIColors:
     ENABLED = sys.stdout.isatty() and (os.name != "nt" or "WT_SESSION" in os.environ or "TERM" in os.environ)
     WHITE = "\033[97m" if ENABLED else ""
     BRIGHT_WHITE = "\033[1;97m" if ENABLED else ""
+    WHITE_BOLD = "\033[1;97m" if ENABLED else ""
     RED = "\033[91m" if ENABLED else ""
     BRIGHT_RED = "\033[1;91m" if ENABLED else ""
-    GREEN = "\033[92m" if ENABLED else ""
-    BRIGHT_GREEN = "\033[1;92m" if ENABLED else ""
-    YELLOW = "\033[93m" if ENABLED else ""
-    CYAN = "\033[96m" if ENABLED else ""
+    GREEN = "\033[38;5;48m" if ENABLED else ""
+    BRIGHT_GREEN = "\033[1;38;5;48m" if ENABLED else ""
+    GREEN_BOLD = "\033[1;38;5;48m" if ENABLED else ""
+    YELLOW = "\033[38;5;220m" if ENABLED else ""
+    CYAN = "\033[38;5;45m" if ENABLED else ""
+    CYAN_BORDER = "\033[38;5;37m" if ENABLED else ""
+    PURPLE = "\033[38;5;141m" if ENABLED else ""
+    PURPLE_BOLD = "\033[1;38;5;141m" if ENABLED else ""
+    PURPLE_BG = "\033[48;5;54;97m" if ENABLED else ""
+    BORDER = "\033[38;5;238m" if ENABLED else ""
     BOLD = "\033[1m" if ENABLED else ""
-    DIM = "\033[2m" if ENABLED else ""
+    DIM = "\033[38;5;244m" if ENABLED else ""
     RESET = "\033[0m" if ENABLED else ""
 
 
@@ -116,18 +133,62 @@ class AltScreenBuffer:
         leave_alt_screen()
 
 
+ANSI_REGEX = re.compile(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
+
+
+def strip_ansi(text: str) -> str:
+    return ANSI_REGEX.sub("", text)
+
+
+def visible_len(text: str) -> int:
+    return len(strip_ansi(text))
+
+
+def fit_to_width(text: str, width: int, fill: str = " ", align: str = "left") -> str:
+    """Pads or clips text to match exact visible character width while preserving ANSI colors."""
+    v = visible_len(text)
+    if v == width:
+        return text
+    if v < width:
+        diff = width - v
+        if align == "left":
+            return text + (fill * diff)
+        elif align == "right":
+            return (fill * diff) + text
+        else:
+            left = diff // 2
+            right = diff - left
+            return (fill * left) + text + (fill * right)
+
+    tokens = re.split(r"(\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]))", text)
+    result = []
+    current_len = 0
+    for tok in tokens:
+        if not tok:
+            continue
+        if ANSI_REGEX.match(tok):
+            result.append(tok)
+        else:
+            remain = width - current_len
+            if remain <= 0:
+                continue
+            if len(tok) <= remain:
+                result.append(tok)
+                current_len += len(tok)
+            else:
+                result.append(tok[:remain])
+                current_len += remain
+    result.append(UIColors.RESET)
+    return "".join(result)
+
+
 def render_neo_menu(
     title: str,
     device_line: str,
     categories: list[dict],
     selected_flat_idx: int = 0,
 ) -> int:
-    """
-    Renders the menu centered dynamically on screen:
-    - Automatically centers horizontally and vertically based on terminal size
-    - All text, headers, and dividers are crisp clean WHITE
-    - Only the currently selected active row is highlighted in vibrant RED
-    """
+    """Fallback standard menu for deep submenus."""
     flat_items = []
     for cat in categories:
         flat_items.extend(cat["items"])
@@ -141,17 +202,16 @@ def render_neo_menu(
         sys.stdout.write("\033[?25l")
         sys.stdout.flush()
 
-    box_width = 72
-    divider = f"{UIColors.WHITE}{'─' * box_width}{UIColors.RESET}"
+    box_width = 76
+    divider = f"{UIColors.BORDER}{'─' * box_width}{UIColors.RESET}"
 
     try:
         while True:
             cols, rows = shutil.get_terminal_size((80, 24))
             pad_left = " " * max(0, (cols - box_width) // 2)
 
-            # Build content lines
             lines: list[str] = [
-                f"{pad_left}{UIColors.BRIGHT_WHITE}{title}{UIColors.RESET}",
+                f"{pad_left}{UIColors.PURPLE_BOLD}{title}{UIColors.RESET}",
                 f"{pad_left}{divider}",
                 f"{pad_left}{device_line}",
                 f"{pad_left}{divider}",
@@ -162,7 +222,7 @@ def render_neo_menu(
             for cat in categories:
                 header = cat.get("header")
                 if header:
-                    lines.append(f"{pad_left}{UIColors.BRIGHT_WHITE}{header}{UIColors.RESET}")
+                    lines.append(f"{pad_left}{UIColors.CYAN}{header}{UIColors.RESET}")
 
                 for item in cat["items"]:
                     label = item["label"]
@@ -171,24 +231,22 @@ def render_neo_menu(
                     pad_str = " " * max(1, pad)
 
                     if current_flat == idx:
-                        pointer = f"{UIColors.BRIGHT_RED}❯{UIColors.RESET}"
-                        lbl_styled = f"{UIColors.BRIGHT_RED}{label}{UIColors.RESET}"
-                        desc_styled = f"{UIColors.RED}{desc}{UIColors.RESET}"
+                        pointer = f"{UIColors.PURPLE_BOLD}❯{UIColors.RESET}"
+                        lbl_styled = f"{UIColors.PURPLE_BG} {label} {UIColors.RESET}"
+                        desc_styled = f"{UIColors.PURPLE}{desc}{UIColors.RESET}"
                         lines.append(f"{pad_left}{pointer} {lbl_styled}{pad_str}{desc_styled}")
                     else:
                         lbl_styled = f"{UIColors.WHITE}{label}{UIColors.RESET}"
-                        desc_styled = f"{UIColors.WHITE}{desc}{UIColors.RESET}"
+                        desc_styled = f"{UIColors.DIM}{desc}{UIColors.RESET}"
                         lines.append(f"{pad_left}  {lbl_styled}{pad_str}{desc_styled}")
 
                     current_flat += 1
 
                 lines.append("")
 
-            # Footer
             lines.append(f"{pad_left}{divider}")
-            lines.append(f"{pad_left}{UIColors.WHITE}[↑/↓] Navigate  ·  [Enter] Select  ·  [Esc/q] Quit{UIColors.RESET}")
+            lines.append(f"{pad_left}{UIColors.DIM}[↑/↓] Navigate  ·  [Enter] Select  ·  [Esc/q] Return{UIColors.RESET}")
 
-            # Vertical centering
             content_height = len(lines)
             top_pad = max(1, (rows - content_height) // 2)
 
@@ -209,6 +267,252 @@ def render_neo_menu(
                 return idx
             elif key in ("ESC", "LEFT", "q", "Q"):
                 return -1
+            elif key == "CTRL_C":
+                sys.exit(0)
+    finally:
+        if sys.stdout.isatty():
+            sys.stdout.write("\033[?25h")
+            sys.stdout.flush()
+
+
+def render_dashboard_ui(
+    version: str,
+    device_info: dict,
+    categories: list[dict],
+    active_tab_idx: int = 0,
+    active_action_idx: int = 0,
+    focus_pane: str = "actions",
+) -> tuple[int, int, str]:
+    """
+    Renders the modern two-pane cyber-dashboard layout matching the visual reference:
+    - Top title bar with adblab branding, version, and device connection badge
+    - Upper telemetry card with specs, slogan, and ASCII Android mascot
+    - Left sidebar for tabbed category navigation
+    - Right main pane for category actions with highlighted selection
+    - Bottom quick info and tips box
+    - Bottom hotkey status bar
+    """
+    if sys.stdout.isatty():
+        sys.stdout.write("\033[?25l")
+        sys.stdout.flush()
+
+    tab_idx = max(0, min(active_tab_idx, len(categories) - 1))
+    act_idx = active_action_idx
+    current_focus = focus_pane
+
+    mascot = [
+        r"    ::        ::    ",
+        r"     \\  __  //     ",
+        r"   .:::######:::.   ",
+        r"  ::##  o    o  ##::",
+        r" :################: ",
+        r" :#: :##########: :#:",
+        r" :#: :##########: :#:",
+    ]
+
+    sidebar_extra = [
+        {"id": "settings", "title": "Settings", "icon": "[s]"},
+        {"id": "about", "title": "About adblab", "icon": "[i]"},
+        {"id": "exit", "title": "Exit adblab", "icon": "[x]"},
+    ]
+
+    total_left_items = len(categories) + len(sidebar_extra)
+
+    try:
+        while True:
+            cols, rows = shutil.get_terminal_size((100, 30))
+            W = max(80, min(cols - 2, 98))
+
+            # Column calculations
+            w3 = 24
+            rem = W - 4 - w3
+            w1 = int(rem * 0.48)
+            w2 = rem - w1
+
+            L_W = 26 if W < 90 else 28
+            R_W = W - 2 - L_W
+
+            b1 = int((W - 3) * 0.42)
+            b2 = (W - 3) - b1
+
+            pad_left = " " * max(0, (cols - W) // 2)
+
+            # Telemetry formatting
+            is_connected = device_info.get("connected", False)
+            dev_id = device_info.get("id", "No device connected")
+            model = device_info.get("model", "None")
+            conn_type = device_info.get("connection", "USB (TCP/IP Ready)")
+            adb_stat = device_info.get("status", "Offline")
+            battery = device_info.get("battery", "N/A")
+            selinux = device_info.get("selinux", "Enforcing")
+
+            telemetry_lines = [
+                f" {UIColors.WHITE_BOLD}[PHONE]{UIColors.RESET} {UIColors.DIM}Model    :{UIColors.RESET} {UIColors.WHITE}{model}{UIColors.RESET}",
+                f"         {UIColors.DIM}Connect  :{UIColors.RESET} {UIColors.CYAN}{conn_type}{UIColors.RESET}",
+                f"         {UIColors.DIM}Status   :{UIColors.RESET} {UIColors.GREEN if is_connected else UIColors.RED}{adb_stat}{UIColors.RESET}",
+                f"         {UIColors.DIM}Battery  :{UIColors.RESET} {UIColors.GREEN if is_connected else UIColors.DIM}{battery}{UIColors.RESET}",
+                f"         {UIColors.DIM}Security :{UIColors.RESET} {UIColors.YELLOW}{selinux}{UIColors.RESET}",
+                "",
+                "",
+            ]
+
+            slogan_lines = [
+                "",
+                f"{UIColors.DIM}Inspect  •  Debug  •  Secure{UIColors.RESET}",
+                f"{UIColors.PURPLE_BOLD}Your Android. Your Control.{UIColors.RESET}",
+                "",
+                f"{UIColors.DIM}Use [Tab] / [Left/Right] to{UIColors.RESET}",
+                f"{UIColors.DIM}toggle sidebar and actions{UIColors.RESET}",
+                "",
+            ]
+
+            lines: list[str] = []
+
+            # 1. Top Header Box
+            badge = f" {UIColors.GREEN}● Device Connected{UIColors.RESET} " if is_connected else f" {UIColors.RED}○ Disconnected{UIColors.RESET} "
+            header_left = f" {UIColors.GREEN_BOLD}adblab{UIColors.RESET} {UIColors.BORDER}│{UIColors.RESET} {UIColors.DIM}v{version}{UIColors.RESET} {UIColors.BORDER}│{UIColors.RESET} {UIColors.WHITE}Android Diagnostics Suite{UIColors.RESET} "
+            mid_dash_count = W - 4 - visible_len(header_left) - visible_len(badge)
+            lines.append(f"{pad_left}{UIColors.CYAN_BORDER}╭─{UIColors.RESET}{header_left}{UIColors.CYAN_BORDER}{'─' * max(0, mid_dash_count)}{UIColors.RESET}{badge}{UIColors.CYAN_BORDER}─╮{UIColors.RESET}")
+
+            # 2. Upper Card
+            for r in range(len(mascot)):
+                c1 = fit_to_width(telemetry_lines[r], w1)
+                c2 = fit_to_width(slogan_lines[r], w2, align="center")
+                c3 = fit_to_width(f"{UIColors.GREEN}{mascot[r]}{UIColors.RESET}", w3, align="center")
+                lines.append(f"{pad_left}{UIColors.CYAN_BORDER}│{UIColors.RESET}{c1}{UIColors.BORDER}│{UIColors.RESET}{c2}{UIColors.BORDER}│{UIColors.RESET}{c3}{UIColors.CYAN_BORDER}│{UIColors.RESET}")
+
+            lines.append(f"{pad_left}{UIColors.CYAN_BORDER}╰{'─' * (W - 2)}╯{UIColors.RESET}")
+
+            # 3. Middle Split Boxes
+            active_cat = categories[tab_idx]
+            curr_actions = active_cat["items"]
+            act_idx = max(0, min(act_idx, len(curr_actions) - 1))
+
+            left_content: list[str] = []
+            for i, cat in enumerate(categories):
+                icon = cat.get("icon", "[*]")
+                title = cat["title"]
+                if i == tab_idx:
+                    if current_focus == "sidebar":
+                        left_content.append(f"{UIColors.PURPLE_BG} {icon} {title:<18} > {UIColors.RESET}")
+                    else:
+                        left_content.append(f" {UIColors.PURPLE_BOLD}{icon} {title:<18} > {UIColors.RESET}")
+                else:
+                    left_content.append(f" {UIColors.WHITE}{icon} {title:<18}   {UIColors.RESET}")
+
+            left_content.append(f"{UIColors.BORDER}{'─' * (L_W - 2)}{UIColors.RESET}")
+
+            for j, extra in enumerate(sidebar_extra):
+                overall_idx = len(categories) + j
+                icon = extra["icon"]
+                title = extra["title"]
+                if current_focus == "sidebar" and tab_idx == overall_idx:
+                    left_content.append(f"{UIColors.PURPLE_BG} {icon} {title:<18}   {UIColors.RESET}")
+                else:
+                    left_content.append(f" {UIColors.DIM}{icon} {title:<18}   {UIColors.RESET}")
+
+            right_content: list[str] = [
+                f" {UIColors.PURPLE_BOLD}{active_cat['title']}{UIColors.RESET}",
+                f" {UIColors.DIM}{active_cat.get('desc', '')}{UIColors.RESET}",
+                f" {UIColors.BORDER}{'─' * (R_W - 4)}{UIColors.RESET}",
+            ]
+
+            for a_i, act in enumerate(curr_actions):
+                num_str = f"{a_i + 1}"
+                lbl = act["label"]
+                desc = act.get("desc", "")
+                row_text = f"  {num_str:<2}  {lbl:<24} │  {desc}"
+                if a_i == act_idx:
+                    if current_focus == "actions":
+                        right_content.append(f"{UIColors.PURPLE_BG}{row_text}  {UIColors.RESET}")
+                    else:
+                        right_content.append(f"{UIColors.PURPLE_BOLD}{row_text}{UIColors.RESET}")
+                else:
+                    right_content.append(f"{UIColors.WHITE}{row_text}{UIColors.RESET}")
+
+            while len(left_content) < len(right_content):
+                left_content.append("")
+            while len(right_content) < len(left_content):
+                right_content.append("")
+
+            lines.append(f"{pad_left}{UIColors.CYAN_BORDER}╭{'─' * (L_W - 2)}╮{UIColors.RESET}  {UIColors.CYAN_BORDER}╭{'─' * (R_W - 2)}╮{UIColors.RESET}")
+            for lc, rc in zip(left_content, right_content):
+                left_str = f"{UIColors.CYAN_BORDER}│{UIColors.RESET}{fit_to_width(lc, L_W - 2)}{UIColors.CYAN_BORDER}│{UIColors.RESET}"
+                right_str = f"{UIColors.CYAN_BORDER}│{UIColors.RESET}{fit_to_width(rc, R_W - 2)}{UIColors.CYAN_BORDER}│{UIColors.RESET}"
+                lines.append(f"{pad_left}{left_str}  {right_str}")
+            lines.append(f"{pad_left}{UIColors.CYAN_BORDER}╰{'─' * (L_W - 2)}╯{UIColors.RESET}  {UIColors.CYAN_BORDER}╰{'─' * (R_W - 2)}╯{UIColors.RESET}")
+
+            # 4. Bottom Info Box
+            quick_info = [
+                f"{UIColors.CYAN}(i) Quick Info{UIColors.RESET}",
+                f"{UIColors.DIM}Device     :{UIColors.RESET} {UIColors.WHITE}{dev_id}{UIColors.RESET}",
+                f"{UIColors.DIM}ADB Status :{UIColors.RESET} {UIColors.GREEN if is_connected else UIColors.RED}{adb_stat}{UIColors.RESET}",
+                f"{UIColors.DIM}Connection :{UIColors.RESET} {UIColors.CYAN}{conn_type}{UIColors.RESET}",
+            ]
+
+            tips = [
+                f"{UIColors.YELLOW}(*) Security & Ops Tip{UIColors.RESET}",
+                f"{UIColors.WHITE}Press {UIColors.CYAN}[1-{len(curr_actions)}]{UIColors.WHITE} or {UIColors.CYAN}[Enter]{UIColors.WHITE} to run action directly.{UIColors.RESET}",
+                f"{UIColors.DIM}Use {UIColors.CYAN}[Tab]{UIColors.DIM} or {UIColors.CYAN}[←/→]{UIColors.DIM} to toggle sidebar and action panel.{UIColors.RESET}",
+                f"{UIColors.DIM}Press {UIColors.CYAN}[q]{UIColors.DIM} or {UIColors.CYAN}[Esc]{UIColors.DIM} to return or quit cleanly.{UIColors.RESET}",
+            ]
+
+            lines.append(f"{pad_left}{UIColors.CYAN_BORDER}╭{'─' * (W - 2)}╮{UIColors.RESET}")
+            for q, t in zip(quick_info, tips):
+                c1 = fit_to_width(f" {q}", b1)
+                c2 = fit_to_width(f" {t}", b2)
+                lines.append(f"{pad_left}{UIColors.CYAN_BORDER}│{UIColors.RESET}{c1}{UIColors.BORDER}│{UIColors.RESET}{c2}{UIColors.CYAN_BORDER}│{UIColors.RESET}")
+            lines.append(f"{pad_left}{UIColors.CYAN_BORDER}╰{'─' * (W - 2)}╯{UIColors.RESET}")
+
+            # 5. Bottom Status Bar
+            nav_helper = f"{UIColors.CYAN}[↑/↓]{UIColors.RESET} {UIColors.WHITE}Navigate{UIColors.RESET}  {UIColors.BORDER}│{UIColors.RESET}  {UIColors.CYAN}[Enter]{UIColors.RESET} {UIColors.WHITE}Select{UIColors.RESET}  {UIColors.BORDER}│{UIColors.RESET}  {UIColors.CYAN}[Tab]{UIColors.RESET} {UIColors.WHITE}Switch Panel{UIColors.RESET}  {UIColors.BORDER}│{UIColors.RESET}  {UIColors.CYAN}[Esc/q]{UIColors.RESET} {UIColors.WHITE}Back{UIColors.RESET}"
+            status_rt = f"{UIColors.GREEN}● adblab v{version}{UIColors.RESET} {UIColors.BORDER}│{UIColors.RESET} {UIColors.WHITE}Ready{UIColors.RESET}"
+            stat_dash = W - visible_len(nav_helper) - visible_len(status_rt)
+            lines.append(f"{pad_left}{nav_helper}{' ' * max(2, stat_dash)}{status_rt}")
+
+            content_height = len(lines)
+            top_pad = max(0, (rows - content_height) // 2)
+
+            if sys.stdout.isatty():
+                sys.stdout.write("\033[H\033[2J")
+                sys.stdout.write("\n" * top_pad + "\n".join(lines) + "\n")
+                sys.stdout.flush()
+            else:
+                os.system("cls" if os.name == "nt" else "clear")
+                print("\n" * top_pad + "\n".join(lines))
+
+            # Input handling
+            key = read_key()
+            if key in ("TAB", "RIGHT", "LEFT"):
+                current_focus = "actions" if current_focus == "sidebar" else "sidebar"
+            elif key == "UP":
+                if current_focus == "sidebar":
+                    tab_idx = (tab_idx - 1) % total_left_items
+                    if tab_idx < len(categories):
+                        act_idx = 0
+                else:
+                    act_idx = (act_idx - 1) % len(curr_actions)
+            elif key == "DOWN":
+                if current_focus == "sidebar":
+                    tab_idx = (tab_idx + 1) % total_left_items
+                    if tab_idx < len(categories):
+                        act_idx = 0
+                else:
+                    act_idx = (act_idx + 1) % len(curr_actions)
+            elif key.isdigit() and 1 <= int(key) <= len(curr_actions):
+                act_idx = int(key) - 1
+                return tab_idx, act_idx, curr_actions[act_idx].get("action", "")
+            elif key == "ENTER":
+                if current_focus == "sidebar":
+                    if tab_idx >= len(categories):
+                        extra_action = sidebar_extra[tab_idx - len(categories)]["id"]
+                        return tab_idx, -1, extra_action
+                    else:
+                        current_focus = "actions"
+                else:
+                    return tab_idx, act_idx, curr_actions[act_idx].get("action", "")
+            elif key in ("ESC", "q", "Q"):
+                return -1, -1, "exit"
             elif key == "CTRL_C":
                 sys.exit(0)
     finally:
