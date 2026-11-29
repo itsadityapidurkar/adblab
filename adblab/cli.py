@@ -896,6 +896,7 @@ def submenu_forensics() -> None:
 def main_dashboard() -> None:
     adb_path = find_adb()
     if not adb_path:
+        leave_alt_screen()
         print(f"\n  {UIColors.RED}[!] 'adb' executable not found on this computer.{UIColors.RESET}")
         print("  Please install Android SDK platform-tools or add adb to PATH.")
         sys.exit(1)
@@ -1087,6 +1088,13 @@ def cli_main() -> None:
     args = parser.parse_args()
 
     if not args.command or args.command == "menu":
+        adb_path = find_adb()
+        if not adb_path:
+            print(f"\n  {UIColors.RED}[!] 'adb' executable not found on this computer.{UIColors.RESET}")
+            print("  Please install Android SDK platform-tools or add adb to your PATH.")
+            print("  Download: https://developer.android.com/tools/releases/platform-tools\n")
+            sys.exit(1)
+
         with AltScreenBuffer():
             main_dashboard()
         return

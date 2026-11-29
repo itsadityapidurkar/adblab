@@ -4,6 +4,6 @@ Provides zero-config wireless debugging, device orchestration, pairing,
 and cross-platform platform-tools execution.
 """
 
-__version__ = "0.7.0"
+__version__ = "0.7.1"
 __author__ = "Aditya Pidurkar"
 __email__ = "adityapidurkar01@gmail.com"

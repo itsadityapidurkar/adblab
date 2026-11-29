@@ -42,9 +42,20 @@ def find_adb() -> str | None:
         local_app_data = os.environ.get("LOCALAPPDATA")
         if local_app_data:
             candidates.append(Path(local_app_data) / "Android" / "Sdk" / "platform-tools" / "adb.exe")
+        user_profile = os.environ.get("USERPROFILE")
+        if user_profile:
+            candidates.append(Path(user_profile) / "AppData" / "Local" / "Android" / "Sdk" / "platform-tools" / "adb.exe")
+            candidates.append(Path(user_profile) / "Downloads" / "platform-tools" / "adb.exe")
         program_files = os.environ.get("ProgramFiles")
         if program_files:
             candidates.append(Path(program_files) / "Android" / "android-sdk" / "platform-tools" / "adb.exe")
+            candidates.append(Path(program_files) / "Android" / "Sdk" / "platform-tools" / "adb.exe")
+        program_files_x86 = os.environ.get("ProgramFiles(x86)")
+        if program_files_x86:
+            candidates.append(Path(program_files_x86) / "Android" / "android-sdk" / "platform-tools" / "adb.exe")
+        system_drive = os.environ.get("SystemDrive", "C:")
+        candidates.append(Path(f"{system_drive}\\platform-tools\\adb.exe"))
+        candidates.append(Path(f"{system_drive}\\adb\\adb.exe"))
 
     for candidate in candidates:
         if candidate.is_file():
