@@ -3,6 +3,6 @@ revision = 3
 requires-python = ">=3.8"
 
 [[package]]
-name = "adbtools-cli"
-version = "0.1.0"
+name = "adblab"
+version = "0.2.0"
 source = { editable = "." }
