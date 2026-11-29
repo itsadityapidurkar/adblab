@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "adblab"
+version = "0.1.0"
+description = "All-in-one Android Debug Bridge (ADB) toolkit for wireless debugging, device management, and diagnostics."
+readme = "README.md"
+authors = [
+  { name = "Aditya Pidurkar", email = "adityapidurkar01@gmail.com" }
+]
+license = "MIT"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Topic :: Software Development :: Debuggers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+]
+keywords = ["adb", "android", "wireless-debugging", "toolkit", "adblab", "developer-tools"]
+requires-python = ">=3.8"
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/itsadityapidurkar/adblab"
+Repository = "https://github.com/itsadityapidurkar/adblab.git"
+Issues = "https://github.com/itsadityapidurkar/adblab/issues"
+
+[project.scripts]
+adblab = "adblab.cli:cli_main"
+adb-wifi = "adblab.cli:cli_main"
