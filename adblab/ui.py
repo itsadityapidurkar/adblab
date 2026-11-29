@@ -1,7 +1,6 @@
 """
-Interactive arrow-key navigation engine for adblab.
-Supports UP/DOWN arrow navigation, ENTER to select, ESC/LEFT to go back,
-and clean ANSI rendering across Linux, macOS, and Windows.
+Interactive keyboard navigation and modern neo-minimalist styling for adblab.
+Features hairline dividers, category grouping, subtle glyphs, and arrow-key controls.
 """
 
 from __future__ import annotations
@@ -46,7 +45,6 @@ def read_key() -> str:
             tty.setraw(fd)
             ch = sys.stdin.read(1)
             if ch == "\x1b":
-                # Check for escape sequence
                 ch2 = sys.stdin.read(1)
                 if ch2 == "[":
                     ch3 = sys.stdin.read(1)
@@ -59,13 +57,12 @@ def read_key() -> str:
                 return "ENTER"
             elif ch == "\x03":
                 return "CTRL_C"
-            elif ch == "\x7f":
-                return "BACKSPACE"
+            elif ch in ("q", "Q"):
+                return "ESC"
             return ch
         finally:
             termios.tcsetattr(fd, termios.TCSADRAIN, old)
     else:
-        # Fallback for headless environments
         line = sys.stdin.readline().strip().lower()
         if line in ("u", "up"):
             return "UP"
@@ -82,56 +79,98 @@ class UIColors:
     GREEN = "\033[92m" if ENABLED else ""
     YELLOW = "\033[93m" if ENABLED else ""
     RED = "\033[91m" if ENABLED else ""
+    WHITE = "\033[97m" if ENABLED else ""
     BOLD = "\033[1m" if ENABLED else ""
-    DIM = "\033[2m" if ENABLED else ""
-    REVERSE = "\033[7m" if ENABLED else ""
+    DIM = "\033[90m" if ENABLED else ""  # Hairline muted grey
     RESET = "\033[0m" if ENABLED else ""
 
 
-def run_interactive_menu(title: str, subtitle: str, options: list[dict], selected_idx: int = 0) -> int:
+def render_neo_menu(
+    title: str,
+    device_line: str,
+    categories: list[dict],
+    selected_flat_idx: int = 0,
+) -> int:
     """
-    Renders an arrow-navigable menu.
-    options is a list of dicts: [{"label": "...", "desc": "..."}]
-    Returns the index selected by pressing ENTER, or -1 if ESC/q.
+    Renders Variation 1: The Modern Neo-Minimalist interface.
+    categories format:
+    [
+        {
+            "header": "CONNECTIVITY",
+            "items": [
+                {"label": "Wireless Debugging", "desc": "Scan Wi-Fi, pair code & connect", "id": "wireless"},
+                ...
+            ]
+        },
+        ...
+    ]
+    Returns the flat index of the selected item, or -1 on ESC/q.
     """
-    idx = max(0, min(selected_idx, len(options) - 1))
+    # Flatten items for linear index calculation
+    flat_items = []
+    for cat in categories:
+        for item in cat["items"]:
+            flat_items.append(item)
+
+    if not flat_items:
+        return -1
+
+    idx = max(0, min(selected_flat_idx, len(flat_items) - 1))
 
     # Hide cursor
     if sys.stdout.isatty():
         sys.stdout.write("\033[?25l")
         sys.stdout.flush()
 
+    divider = f"{UIColors.DIM}{'─' * 65}{UIColors.RESET}"
+
     try:
         while True:
             os.system("cls" if os.name == "nt" else "clear")
+
             # Header
-            print(f"{UIColors.BOLD}{UIColors.CYAN}--- {title} ---{UIColors.RESET}")
-            if subtitle:
-                print(f"{UIColors.DIM}{subtitle}{UIColors.RESET}\n")
-            else:
+            print(f"  {UIColors.BOLD}{UIColors.WHITE}{title}{UIColors.RESET}")
+            print(f"  {divider}")
+            print(f"  {device_line}")
+            print(f"  {divider}\n")
+
+            # Categories & Items
+            current_flat = 0
+            for cat in categories:
+                header = cat.get("header")
+                if header:
+                    print(f"  {UIColors.BOLD}{UIColors.DIM}{header}{UIColors.RESET}")
+
+                for item in cat["items"]:
+                    label = item["label"]
+                    desc = item.get("desc", "")
+                    pad = 26 - len(label)
+                    pad_str = " " * max(1, pad)
+
+                    if current_flat == idx:
+                        # Selected item highlight
+                        pointer = f"{UIColors.CYAN}❯{UIColors.RESET}"
+                        lbl_styled = f"{UIColors.BOLD}{UIColors.WHITE}{label}{UIColors.RESET}"
+                        desc_styled = f"{UIColors.CYAN}{desc}{UIColors.RESET}"
+                        print(f"  {pointer} {lbl_styled}{pad_str}{desc_styled}")
+                    else:
+                        lbl_styled = f"{UIColors.DIM}{label}{UIColors.RESET}"
+                        desc_styled = f"{UIColors.DIM}{desc}{UIColors.RESET}"
+                        print(f"    {lbl_styled}{pad_str}{desc_styled}")
+
+                    current_flat += 1
+
                 print()
 
-            # Options
-            for i, opt in enumerate(options):
-                label = opt["label"]
-                desc = opt.get("desc", "")
-                if i == idx:
-                    # Highlight selected row
-                    pointer = f"{UIColors.GREEN}❯{UIColors.RESET}"
-                    highlighted_label = f"{UIColors.BOLD}{UIColors.GREEN}{label}{UIColors.RESET}"
-                    desc_str = f"  {UIColors.DIM}→ {desc}{UIColors.RESET}" if desc else ""
-                    print(f" {pointer} {highlighted_label}{desc_str}")
-                else:
-                    desc_str = f"  {UIColors.DIM}{desc}{UIColors.RESET}" if desc else ""
-                    print(f"   {label}{desc_str}")
-
-            print(f"\n{UIColors.DIM}Use ↑/↓ arrows to navigate, [Enter] to select, [q] or [Left] to return.{UIColors.RESET}")
+            # Footer
+            print(f"  {divider}")
+            print(f"  {UIColors.DIM}[↑/↓] Navigate  ·  [Enter] Select  ·  [Esc/q] Quit{UIColors.RESET}\n")
 
             key = read_key()
             if key == "UP":
-                idx = (idx - 1) % len(options)
+                idx = (idx - 1) % len(flat_items)
             elif key == "DOWN":
-                idx = (idx + 1) % len(options)
+                idx = (idx + 1) % len(flat_items)
             elif key == "ENTER":
                 return idx
             elif key in ("ESC", "LEFT", "q", "Q"):
@@ -139,7 +178,6 @@ def run_interactive_menu(title: str, subtitle: str, options: list[dict], selecte
             elif key == "CTRL_C":
                 sys.exit(0)
     finally:
-        # Restore cursor
         if sys.stdout.isatty():
             sys.stdout.write("\033[?25h")
             sys.stdout.flush()
