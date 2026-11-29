@@ -1,0 +1,3 @@
+[console_scripts]
+adb-wifi = adblab.cli:cli_main
+adblab = adblab.cli:cli_main
