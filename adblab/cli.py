@@ -4,13 +4,14 @@ Driven by arrow keys with Vercel/Raycast clean styling and deep submenus.
 """
 
 from __future__ import annotations
+
 import os
+import shutil
+import subprocess
 import sys
 import time
-import subprocess
-import shutil
-from typing import Dict, List, Tuple
 
+from adblab import __version__
 from adblab.adb import find_adb, run_adb
 from adblab.ui import UIColors, render_neo_menu
 
@@ -19,7 +20,7 @@ def press_enter_to_continue() -> None:
     input(f"\n  {UIColors.DIM}Press Enter to return...{UIColors.RESET}")
 
 
-def get_connected_devices() -> List[dict]:
+def get_connected_devices() -> list[dict]:
     out, _, _ = run_adb(["devices", "-l"])
     devices = []
     lines = out.splitlines()
@@ -66,7 +67,7 @@ def run_on_device(cmd_args: list[str], target_device: str | None = None) -> tupl
 # Module: Wireless & Pairing
 # -------------------------------------------------------------
 
-def scan_mdns() -> Tuple[List[dict], List[dict]]:
+def scan_mdns() -> tuple[list[dict], list[dict]]:
     out, _, _ = run_adb(["mdns", "services"])
     connect_devices = []
     pairing_devices = []
@@ -87,7 +88,7 @@ def scan_mdns() -> Tuple[List[dict], List[dict]]:
     return connect_devices, pairing_devices
 
 
-def try_connect(addr: str) -> Tuple[bool, str]:
+def try_connect(addr: str) -> tuple[bool, str]:
     out, err, _ = run_adb(["connect", addr], timeout=8)
     msg = out or err
     if "connected to" in msg.lower() and "cannot" not in msg.lower() and "failed" not in msg.lower():
@@ -125,7 +126,7 @@ def action_wireless_autoconnect() -> None:
         time.sleep(1.2)
         connect_devs, pair_devs = scan_mdns()
 
-    devices_by_ip: Dict[str, dict] = {}
+    devices_by_ip: dict[str, dict] = {}
     for d in connect_devs:
         devices_by_ip.setdefault(d["ip"], {})["connect"] = d
     for d in pair_devs:
@@ -231,7 +232,7 @@ def submenu_wireless() -> None:
         elif idx == 3:
             addr = input("\n  Enter IP:Port (e.g. 192.168.1.50:38243): ").strip()
             if addr:
-                s, m = try_connect(addr)
+                _, m = try_connect(addr)
                 print(f"  {m}")
             press_enter_to_continue()
 
@@ -261,7 +262,7 @@ def submenu_device_info() -> None:
     ]
 
     while True:
-        idx = render_neo_menu(f"adblab · telemetry", f"DEVICE  {UIColors.GREEN}● {target}{UIColors.RESET}", cats)
+        idx = render_neo_menu("adblab · telemetry", f"DEVICE  {UIColors.GREEN}● {target}{UIColors.RESET}", cats)
         if idx in (-1, 5):
             break
         elif idx == 0:
@@ -517,7 +518,7 @@ def submenu_screen_tools() -> None:
             duration = input("\n  Enter recording duration in seconds [10]: ").strip() or "10"
             print(f"\n  {UIColors.YELLOW}[*] Recording for {duration} seconds... Interact with phone now.{UIColors.RESET}")
             run_on_device(["shell", "screenrecord", "--time-limit", duration, r_path], target)
-            print(f"  [*] Downloading to PC...")
+            print("  [*] Downloading to PC...")
             run_on_device(["pull", r_path, l_path], target)
             run_on_device(["shell", "rm", r_path], target)
             print(f"  {UIColors.GREEN}[+] Video saved to: {os.path.abspath(l_path)}{UIColors.RESET}")
@@ -565,8 +566,8 @@ def submenu_diagnostics() -> None:
             adb_path = find_adb()
             print(f"\n  {UIColors.GREEN}[*] Spawning shell on {target}... (Type 'exit' to return){UIColors.RESET}\n")
             try:
-                subprocess.run([adb_path, "-s", target, "shell"])
-            except Exception as e:
+                subprocess.run([adb_path, "-s", target, "shell"], check=False)
+            except OSError as e:
                 print(f"  Shell error: {e}")
             press_enter_to_continue()
 
@@ -578,7 +579,7 @@ def submenu_diagnostics() -> None:
             if filter_tag:
                 cmd.extend(["-s", filter_tag])
             try:
-                subprocess.run(cmd)
+                subprocess.run(cmd, check=False)
             except KeyboardInterrupt:
                 print("\n  [*] Stream stopped.")
             press_enter_to_continue()
@@ -664,7 +665,7 @@ def main_dashboard() -> None:
         ]
 
         choice = render_neo_menu(
-            "adblab 0.4.0 · android diagnostics suite",
+            f"adblab {__version__} · android diagnostics suite",
             device_line,
             categories,
             selected_flat_idx=selected_index
@@ -701,7 +702,7 @@ def main_dashboard() -> None:
             if target:
                 adb_path = find_adb()
                 print(f"\n  {UIColors.GREEN}[*] Spawning shell on {target}... (Type 'exit' to return){UIColors.RESET}\n")
-                subprocess.run([adb_path, "-s", target, "shell"])
+                subprocess.run([adb_path, "-s", target, "shell"], check=False)
             press_enter_to_continue()
         elif choice == 8:
             submenu_diagnostics()

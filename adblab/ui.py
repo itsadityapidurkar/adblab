@@ -4,8 +4,9 @@ Color Theme: Crisp white for all non-selected elements; vibrant red for selected
 """
 
 from __future__ import annotations
-import sys
+
 import os
+import sys
 
 try:
     import msvcrt
@@ -101,8 +102,7 @@ def render_neo_menu(
     """
     flat_items = []
     for cat in categories:
-        for item in cat["items"]:
-            flat_items.append(item)
+        flat_items.extend(cat["items"])
 
     if not flat_items:
         return -1

@@ -3,10 +3,10 @@ Cross-platform ADB discovery and execution helper.
 """
 
 from __future__ import annotations
+
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 
@@ -66,6 +66,7 @@ def run_adb(args: list[str], timeout: int = 15) -> tuple[str, str, int]:
             capture_output=True,
             text=True,
             timeout=timeout,
+            check=False,
         )
         return res.stdout.strip(), res.stderr.strip(), res.returncode
     except subprocess.TimeoutExpired:
