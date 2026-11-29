@@ -96,6 +96,14 @@ class TestUITheme(unittest.TestCase):
         for attr in attrs:
             self.assertTrue(hasattr(UIColors, attr), f"Missing attribute {attr} on UIColors")
 
+    def test_alt_screen_buffer(self):
+        from adblab.ui import AltScreenBuffer, enter_alt_screen, leave_alt_screen
+        # Verify functions and context manager execute safely without error
+        enter_alt_screen()
+        leave_alt_screen()
+        with AltScreenBuffer():
+            pass
+
 
 if __name__ == "__main__":
     unittest.main()

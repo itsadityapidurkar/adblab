@@ -13,7 +13,13 @@ import time
 
 from adblab import __version__
 from adblab.adb import find_adb, run_adb
-from adblab.ui import UIColors, render_neo_menu
+from adblab.ui import (
+    AltScreenBuffer,
+    UIColors,
+    enter_alt_screen,
+    leave_alt_screen,
+    render_neo_menu,
+)
 
 
 def press_enter_to_continue() -> None:
@@ -564,12 +570,14 @@ def submenu_diagnostics() -> None:
             break
         elif idx == 0:
             adb_path = find_adb()
+            leave_alt_screen()
             print(f"\n  {UIColors.GREEN}[*] Spawning shell on {target}... (Type 'exit' to return){UIColors.RESET}\n")
             try:
                 subprocess.run([adb_path, "-s", target, "shell"], check=False)
             except OSError as e:
                 print(f"  Shell error: {e}")
             press_enter_to_continue()
+            enter_alt_screen()
 
         elif idx == 1:
             adb_path = find_adb()
@@ -701,9 +709,13 @@ def main_dashboard() -> None:
             target = select_target_device()
             if target:
                 adb_path = find_adb()
+                leave_alt_screen()
                 print(f"\n  {UIColors.GREEN}[*] Spawning shell on {target}... (Type 'exit' to return){UIColors.RESET}\n")
                 subprocess.run([adb_path, "-s", target, "shell"], check=False)
-            press_enter_to_continue()
+                press_enter_to_continue()
+                enter_alt_screen()
+            else:
+                press_enter_to_continue()
         elif choice == 8:
             submenu_diagnostics()
         elif choice == 9:
@@ -729,7 +741,8 @@ def cli_main() -> None:
     args = parser.parse_args()
 
     if not args.command or args.command == "menu":
-        main_dashboard()
+        with AltScreenBuffer():
+            main_dashboard()
         return
 
     if args.command == "scan":

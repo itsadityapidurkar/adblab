@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import sys
+from typing import Self
 
 try:
     import msvcrt
@@ -89,6 +90,31 @@ class UIColors:
     RESET = "\033[0m" if ENABLED else ""
 
 
+def enter_alt_screen() -> None:
+    """Switch terminal into private full-screen alternate buffer and hide cursor."""
+    if sys.stdout.isatty():
+        sys.stdout.write("\033[?1049h\033[?25l\033[H\033[2J")
+        sys.stdout.flush()
+
+
+def leave_alt_screen() -> None:
+    """Exit alternate screen buffer and restore original user terminal."""
+    if sys.stdout.isatty():
+        sys.stdout.write("\033[?1049l\033[?25h")
+        sys.stdout.flush()
+
+
+class AltScreenBuffer:
+    """Context manager for full-screen dedicated terminal screen buffer (htop/nano style)."""
+
+    def __enter__(self) -> Self:
+        enter_alt_screen()
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        leave_alt_screen()
+
+
 def render_neo_menu(
     title: str,
     device_line: str,
@@ -117,7 +143,11 @@ def render_neo_menu(
 
     try:
         while True:
-            os.system("cls" if os.name == "nt" else "clear")
+            if sys.stdout.isatty():
+                sys.stdout.write("\033[H\033[2J")
+                sys.stdout.flush()
+            else:
+                os.system("cls" if os.name == "nt" else "clear")
 
             # Header in pure white
             print(f"  {UIColors.BRIGHT_WHITE}{title}{UIColors.RESET}")
