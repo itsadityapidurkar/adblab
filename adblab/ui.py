@@ -203,55 +203,62 @@ def render_neo_menu(
         sys.stdout.write("\033[?25l")
         sys.stdout.flush()
 
-    box_width = 76
-    divider = f"{UIColors.BORDER}{'─' * box_width}{UIColors.RESET}"
+    box_width = 86
 
     try:
         while True:
-            cols, rows = shutil.get_terminal_size((80, 24))
-            pad_left = " " * max(0, (cols - box_width) // 2)
+            cols, rows = shutil.get_terminal_size((90, 25))
+            W = max(70, min(cols - 4, box_width))
+            inner_w = W - 2
+            pad_left = " " * max(0, (cols - W) // 2)
 
-            lines: list[str] = [
-                f"{pad_left}{UIColors.PURPLE_BOLD}{title}{UIColors.RESET}",
-                f"{pad_left}{divider}",
-                f"{pad_left}{device_line}",
-                f"{pad_left}{divider}",
-                "",
-            ]
+            header_text = f" {title} "
+            dashes = inner_w - visible_len(header_text)
+            top_border = f"{pad_left}{UIColors.CYAN_BORDER}╭{UIColors.PURPLE_BOLD}{header_text}{UIColors.RESET}{UIColors.CYAN_BORDER}{'─' * max(0, dashes)}╮{UIColors.RESET}"
+
+            lines: list[str] = [top_border]
+
+            if device_line:
+                sub_txt = fit_to_width(f" {device_line}", inner_w)
+                lines.append(f"{pad_left}{UIColors.CYAN_BORDER}│{UIColors.RESET}{sub_txt}{UIColors.CYAN_BORDER}│{UIColors.RESET}")
+                lines.append(f"{pad_left}{UIColors.CYAN_BORDER}├{'─' * inner_w}┤{UIColors.RESET}")
 
             current_flat = 0
             for cat in categories:
                 header = cat.get("header")
                 if header:
-                    lines.append(f"{pad_left}{UIColors.CYAN}{header}{UIColors.RESET}")
+                    h_styled = fit_to_width(f" {UIColors.CYAN}{header}{UIColors.RESET}", inner_w)
+                    lines.append(f"{pad_left}{UIColors.CYAN_BORDER}│{UIColors.RESET}{h_styled}{UIColors.CYAN_BORDER}│{UIColors.RESET}")
 
                 for item in cat["items"]:
                     label = item["label"]
                     desc = item.get("desc", "")
-                    pad = 28 - len(label)
-                    pad_str = " " * max(1, pad)
+                    num_str = f"{current_flat + 1}"
+                    row_content = f"  {num_str:<2}  {label:<26} │  {desc}"
 
                     if current_flat == idx:
-                        pointer = f"{UIColors.PURPLE_BOLD}❯{UIColors.RESET}"
-                        lbl_styled = f"{UIColors.PURPLE_BG} {label} {UIColors.RESET}"
-                        desc_styled = f"{UIColors.WHITE}{desc}{UIColors.RESET}"
-                        lines.append(f"{pad_left}{pointer} {lbl_styled}{pad_str}{desc_styled}")
+                        styled_row = f"{UIColors.PURPLE_BG}{fit_to_width(row_content, inner_w)}{UIColors.RESET}"
                     else:
-                        lbl_styled = f"{UIColors.WHITE}{label}{UIColors.RESET}"
-                        desc_styled = f"{UIColors.DIM}{desc}{UIColors.RESET}"
-                        lines.append(f"{pad_left}  {lbl_styled}{pad_str}{desc_styled}")
+                        styled_row = fit_to_width(f"{UIColors.WHITE}{row_content}{UIColors.RESET}", inner_w)
 
+                    lines.append(f"{pad_left}{UIColors.CYAN_BORDER}│{UIColors.RESET}{styled_row}{UIColors.CYAN_BORDER}│{UIColors.RESET}")
                     current_flat += 1
 
-                lines.append("")
+                lines.append(f"{pad_left}{UIColors.CYAN_BORDER}│{' ' * inner_w}│{UIColors.RESET}")
 
-            lines.append(f"{pad_left}{divider}")
-            lines.append(f"{pad_left}{UIColors.DIM}[↑/↓] Navigate  ·  [Enter] Select  ·  [Esc/q] Return{UIColors.RESET}")
+            # Remove trailing blank box line if present
+            if lines[-1].endswith(f"{' ' * inner_w}│{UIColors.RESET}"):
+                lines.pop()
+
+            lines.append(f"{pad_left}{UIColors.CYAN_BORDER}├{'─' * inner_w}┤{UIColors.RESET}")
+            footer_text = fit_to_width(f" {UIColors.DIM}[↑/↓] Navigate  ·  [Enter] Select  ·  [Esc/q] Return{UIColors.RESET}", inner_w)
+            lines.append(f"{pad_left}{UIColors.CYAN_BORDER}│{UIColors.RESET}{footer_text}{UIColors.CYAN_BORDER}│{UIColors.RESET}")
+            lines.append(f"{pad_left}{UIColors.CYAN_BORDER}╰{'─' * inner_w}╯{UIColors.RESET}")
 
             content_height = len(lines)
             top_pad = max(1, (rows - content_height) // 2)
 
-            # Build full-terminal buffer to cleanly erase any ghosted text
+            # Full terminal frame erase buffer
             full_frame = ["\033[H\033[2J\033[3J"]
             for _ in range(top_pad):
                 full_frame.append(" " * cols)
@@ -274,6 +281,8 @@ def render_neo_menu(
                 idx = (idx - 1) % len(flat_items)
             elif key == "DOWN":
                 idx = (idx + 1) % len(flat_items)
+            elif key.isdigit() and 1 <= int(key) <= len(flat_items):
+                return int(key) - 1
             elif key == "ENTER":
                 return idx
             elif key in ("ESC", "LEFT", "q", "Q"):

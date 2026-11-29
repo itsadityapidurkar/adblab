@@ -65,7 +65,19 @@ def select_target_device() -> str | None:
     if len(devices) == 1:
         return devices[0]["id"]
 
-    items = [{"label": d["id"], "desc": d["details"]} for d in devices]
+    items = []
+    for d in devices:
+        dev_id = d["id"]
+        # Extract friendly model name if present in details
+        model = ""
+        for token in d["details"].split():
+            if token.startswith("model:"):
+                model = token.split(":")[1]
+                break
+        short_id = dev_id if len(dev_id) <= 24 else f"{dev_id[:21]}..."
+        model_str = f"[{model}] " if model else ""
+        items.append({"label": short_id, "desc": f"{model_str}{d['details']}"})
+
     items.append({"label": "Cancel", "desc": "Return to previous menu"})
     cats = [{"header": "CONNECTED DEVICES", "items": items}]
 
