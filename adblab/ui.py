@@ -309,7 +309,14 @@ def render_dashboard_ui(
         sys.stdout.write("\033[?25l")
         sys.stdout.flush()
 
-    tab_idx = max(0, min(active_tab_idx, len(categories) - 1))
+    sidebar_extra = [
+        {"id": "settings", "title": "Settings", "icon": "[s]"},
+        {"id": "about", "title": "About adblab", "icon": "[i]"},
+        {"id": "exit", "title": "Exit adblab", "icon": "[x]"},
+    ]
+
+    total_left_items = len(categories) + len(sidebar_extra)
+    tab_idx = max(0, min(active_tab_idx, total_left_items - 1))
     act_idx = active_action_idx
     current_focus = focus_pane
 
@@ -322,14 +329,6 @@ def render_dashboard_ui(
         r" :#: :##########: :#:",
         r" :#: :##########: :#:",
     ]
-
-    sidebar_extra = [
-        {"id": "settings", "title": "Settings", "icon": "[s]"},
-        {"id": "about", "title": "About adblab", "icon": "[i]"},
-        {"id": "exit", "title": "Exit adblab", "icon": "[x]"},
-    ]
-
-    total_left_items = len(categories) + len(sidebar_extra)
 
     try:
         while True:
@@ -394,8 +393,33 @@ def render_dashboard_ui(
             lines.append(f"{pad_left}{UIColors.CYAN_BORDER}╰{'─' * (W - 2)}╯{UIColors.RESET}")
 
             # 3. Middle Split Boxes
-            active_cat = categories[tab_idx]
-            curr_actions = active_cat["items"]
+            if tab_idx < len(categories):
+                active_cat = categories[tab_idx]
+                curr_actions = active_cat["items"]
+                right_title = active_cat["title"]
+                right_desc = active_cat.get("desc", "")
+            else:
+                extra_item = sidebar_extra[tab_idx - len(categories)]
+                right_title = extra_item["title"]
+                extra_id = extra_item["id"]
+                if extra_id == "settings":
+                    right_desc = "Configure preferences, paths and active environment"
+                    curr_actions = [
+                        {"label": "ADB Executable Path", "desc": "Inspect binary location & tool version", "action": "settings"},
+                        {"label": "Theme & Color Palette", "desc": "Cyber Neon (Cyan / Emerald / Violet)", "action": "settings"},
+                    ]
+                elif extra_id == "about":
+                    right_desc = "Platform architecture & diagnostic lab suite info"
+                    curr_actions = [
+                        {"label": "adblab Overview", "desc": f"Version {version} · Diagnostics Suite", "action": "about"},
+                        {"label": "Developer Credits", "desc": "Aditya Pidurkar", "action": "about"},
+                    ]
+                else:  # exit
+                    right_desc = "Terminate current session and restore terminal buffer"
+                    curr_actions = [
+                        {"label": "Quit adblab", "desc": "Return cleanly to system prompt", "action": "exit"},
+                    ]
+
             act_idx = max(0, min(act_idx, len(curr_actions) - 1))
 
             left_content: list[str] = []
@@ -416,14 +440,17 @@ def render_dashboard_ui(
                 overall_idx = len(categories) + j
                 icon = extra["icon"]
                 title = extra["title"]
-                if current_focus == "sidebar" and tab_idx == overall_idx:
-                    left_content.append(f"{UIColors.PURPLE_BG} {icon} {title:<18}   {UIColors.RESET}")
+                if tab_idx == overall_idx:
+                    if current_focus == "sidebar":
+                        left_content.append(f"{UIColors.PURPLE_BG} {icon} {title:<18} > {UIColors.RESET}")
+                    else:
+                        left_content.append(f" {UIColors.PURPLE_BOLD}{icon} {title:<18} > {UIColors.RESET}")
                 else:
                     left_content.append(f" {UIColors.DIM}{icon} {title:<18}   {UIColors.RESET}")
 
             right_content: list[str] = [
-                f" {UIColors.PURPLE_BOLD}{active_cat['title']}{UIColors.RESET}",
-                f" {UIColors.DIM}{active_cat.get('desc', '')}{UIColors.RESET}",
+                f" {UIColors.PURPLE_BOLD}{right_title}{UIColors.RESET}",
+                f" {UIColors.DIM}{right_desc}{UIColors.RESET}",
                 f" {UIColors.BORDER}{'─' * (R_W - 4)}{UIColors.RESET}",
             ]
 

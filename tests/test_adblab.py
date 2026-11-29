@@ -139,6 +139,18 @@ class TestUITheme(unittest.TestCase):
             )
             self.assertEqual(action, "exit")
 
+        # Test selecting Settings tab (idx >= len(categories))
+        with patch("adblab.ui.read_key", return_value="ENTER"):
+            _tab, _act, action = render_dashboard_ui(
+                version="0.6.0",
+                device_info=device_info,
+                categories=categories,
+                active_tab_idx=1,  # Settings tab
+                active_action_idx=0,
+                focus_pane="actions",
+            )
+            self.assertEqual(action, "settings")
+
 
 class TestSecurityAndForensics(unittest.TestCase):
     @patch("adblab.cli.run_on_device")
