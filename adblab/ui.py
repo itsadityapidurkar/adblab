@@ -6,6 +6,7 @@ Color Theme: Crisp white for all non-selected elements; vibrant red for selected
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 from typing import Self
 
@@ -122,7 +123,8 @@ def render_neo_menu(
     selected_flat_idx: int = 0,
 ) -> int:
     """
-    Renders the menu where:
+    Renders the menu centered dynamically on screen:
+    - Automatically centers horizontally and vertically based on terminal size
     - All text, headers, and dividers are crisp clean WHITE
     - Only the currently selected active row is highlighted in vibrant RED
     """
@@ -139,54 +141,64 @@ def render_neo_menu(
         sys.stdout.write("\033[?25l")
         sys.stdout.flush()
 
-    divider = f"{UIColors.WHITE}{'─' * 65}{UIColors.RESET}"
+    box_width = 72
+    divider = f"{UIColors.WHITE}{'─' * box_width}{UIColors.RESET}"
 
     try:
         while True:
-            if sys.stdout.isatty():
-                sys.stdout.write("\033[H\033[2J")
-                sys.stdout.flush()
-            else:
-                os.system("cls" if os.name == "nt" else "clear")
+            cols, rows = shutil.get_terminal_size((80, 24))
+            pad_left = " " * max(0, (cols - box_width) // 2)
 
-            # Header in pure white
-            print(f"  {UIColors.BRIGHT_WHITE}{title}{UIColors.RESET}")
-            print(f"  {divider}")
-            print(f"  {device_line}")
-            print(f"  {divider}\n")
+            # Build content lines
+            lines: list[str] = [
+                f"{pad_left}{UIColors.BRIGHT_WHITE}{title}{UIColors.RESET}",
+                f"{pad_left}{divider}",
+                f"{pad_left}{device_line}",
+                f"{pad_left}{divider}",
+                "",
+            ]
 
-            # Categories & Items
             current_flat = 0
             for cat in categories:
                 header = cat.get("header")
                 if header:
-                    print(f"  {UIColors.BRIGHT_WHITE}{header}{UIColors.RESET}")
+                    lines.append(f"{pad_left}{UIColors.BRIGHT_WHITE}{header}{UIColors.RESET}")
 
                 for item in cat["items"]:
                     label = item["label"]
                     desc = item.get("desc", "")
-                    pad = 26 - len(label)
+                    pad = 28 - len(label)
                     pad_str = " " * max(1, pad)
 
                     if current_flat == idx:
-                        # ACTIVE ROW: ONLY SELECTED IS HIGHLIGHTED IN RED
                         pointer = f"{UIColors.BRIGHT_RED}❯{UIColors.RESET}"
                         lbl_styled = f"{UIColors.BRIGHT_RED}{label}{UIColors.RESET}"
                         desc_styled = f"{UIColors.RED}{desc}{UIColors.RESET}"
-                        print(f"  {pointer} {lbl_styled}{pad_str}{desc_styled}")
+                        lines.append(f"{pad_left}{pointer} {lbl_styled}{pad_str}{desc_styled}")
                     else:
-                        # ALL OTHER ROWS: PURE WHITE
                         lbl_styled = f"{UIColors.WHITE}{label}{UIColors.RESET}"
                         desc_styled = f"{UIColors.WHITE}{desc}{UIColors.RESET}"
-                        print(f"    {lbl_styled}{pad_str}{desc_styled}")
+                        lines.append(f"{pad_left}  {lbl_styled}{pad_str}{desc_styled}")
 
                     current_flat += 1
 
-                print()
+                lines.append("")
 
-            # Footer in clean white
-            print(f"  {divider}")
-            print(f"  {UIColors.WHITE}[↑/↓] Navigate  ·  [Enter] Select  ·  [Esc/q] Quit{UIColors.RESET}\n")
+            # Footer
+            lines.append(f"{pad_left}{divider}")
+            lines.append(f"{pad_left}{UIColors.WHITE}[↑/↓] Navigate  ·  [Enter] Select  ·  [Esc/q] Quit{UIColors.RESET}")
+
+            # Vertical centering
+            content_height = len(lines)
+            top_pad = max(1, (rows - content_height) // 2)
+
+            if sys.stdout.isatty():
+                sys.stdout.write("\033[H\033[2J")
+                sys.stdout.write("\n" * top_pad + "\n".join(lines) + "\n")
+                sys.stdout.flush()
+            else:
+                os.system("cls" if os.name == "nt" else "clear")
+                print("\n" * top_pad + "\n".join(lines))
 
             key = read_key()
             if key == "UP":
