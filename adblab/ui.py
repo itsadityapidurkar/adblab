@@ -11,7 +11,6 @@ import os
 import re
 import shutil
 import sys
-from typing import Self
 
 try:
     import msvcrt
@@ -87,8 +86,51 @@ def read_key() -> str:
         return "ENTER"
 
 
+def init_terminal() -> bool:
+    """Ensure UTF-8 encoding and enable Windows Virtual Terminal Processing if on Windows."""
+    # Ensure stdout/stderr output UTF-8 without crashing on emojis/box characters
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+    if hasattr(sys.stderr, "reconfigure"):
+        try:
+            sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+    if not sys.stdout.isatty():
+        return False
+
+    if os.name == "nt":
+        # Check standard modern terminals first
+        if "WT_SESSION" in os.environ or "TERM" in os.environ:
+            return True
+        # Attempt to enable Virtual Terminal Processing via kernel32
+        try:
+            import ctypes
+            from ctypes import wintypes
+            kernel32 = ctypes.windll.kernel32
+            # STD_OUTPUT_HANDLE = -11
+            h_out = kernel32.GetStdHandle(-11)
+            if h_out and h_out != -1:
+                mode = wintypes.DWORD()
+                if kernel32.GetConsoleMode(h_out, ctypes.byref(mode)):
+                    # ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
+                    kernel32.SetConsoleMode(h_out, mode.value | 0x0004)
+                    return True
+        except Exception:
+            pass
+        return False
+    return True
+
+
+_TERMINAL_VT_ENABLED = init_terminal()
+
+
 class UIColors:
-    ENABLED = sys.stdout.isatty() and (os.name != "nt" or "WT_SESSION" in os.environ or "TERM" in os.environ)
+    ENABLED = _TERMINAL_VT_ENABLED
     WHITE = "\033[97m" if ENABLED else ""
     BRIGHT_WHITE = "\033[1;97m" if ENABLED else ""
     WHITE_BOLD = "\033[1;97m" if ENABLED else ""
@@ -126,7 +168,7 @@ def leave_alt_screen() -> None:
 class AltScreenBuffer:
     """Context manager for full-screen dedicated terminal screen buffer (htop/nano style)."""
 
-    def __enter__(self) -> Self:
+    def __enter__(self) -> AltScreenBuffer:
         enter_alt_screen()
         return self
 

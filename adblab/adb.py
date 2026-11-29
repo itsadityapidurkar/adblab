@@ -25,7 +25,7 @@ def find_adb() -> str | None:
     for env in env_roots:
         if env:
             candidate = Path(env) / "platform-tools" / ("adb.exe" if os.name == "nt" else "adb")
-            if candidate.is_file() and os.access(candidate, os.X_OK):
+            if candidate.is_file() and (os.name == "nt" or os.access(candidate, os.X_OK)):
                 return str(candidate)
 
     # 3. Known standard installation paths
