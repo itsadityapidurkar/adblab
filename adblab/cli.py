@@ -12,7 +12,7 @@ import sys
 import time
 
 from adblab import __version__
-from adblab.adb import find_adb, run_adb
+from adblab.adb import ensure_adb, find_adb, run_adb
 from adblab.ui import (
     AltScreenBuffer,
     UIColors,
@@ -894,7 +894,7 @@ def submenu_forensics() -> None:
 # -------------------------------------------------------------
 
 def main_dashboard() -> None:
-    adb_path = find_adb()
+    adb_path = ensure_adb()
     if not adb_path:
         leave_alt_screen()
         print(f"\n  {UIColors.RED}[!] 'adb' executable not found on this computer.{UIColors.RESET}")
@@ -1088,11 +1088,10 @@ def cli_main() -> None:
     args = parser.parse_args()
 
     if not args.command or args.command == "menu":
-        adb_path = find_adb()
+        adb_path = ensure_adb()
         if not adb_path:
-            print(f"\n  {UIColors.RED}[!] 'adb' executable not found on this computer.{UIColors.RESET}")
-            print("  Please install Android SDK platform-tools or add adb to your PATH.")
-            print("  Download: https://developer.android.com/tools/releases/platform-tools\n")
+            print(f"\n  {UIColors.RED}[!] Could not locate or setup ADB on this computer.{UIColors.RESET}")
+            print("  Please download platform-tools manually: https://developer.android.com/tools/releases/platform-tools\n")
             sys.exit(1)
 
         with AltScreenBuffer():
