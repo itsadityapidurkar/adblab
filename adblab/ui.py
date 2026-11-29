@@ -2,6 +2,7 @@
 Interactive keyboard navigation and modern cyber-dashboard styling for adblab.
 Faithfully recreates the two-pane neon cyber-aesthetic with ASCII Android mascot,
 device telemetry card, tabbed navigation, and quick info cards.
+High-contrast typography and comprehensive full-terminal screen buffer management.
 """
 
 from __future__ import annotations
@@ -98,20 +99,20 @@ class UIColors:
     GREEN_BOLD = "\033[1;38;5;48m" if ENABLED else ""
     YELLOW = "\033[38;5;220m" if ENABLED else ""
     CYAN = "\033[38;5;45m" if ENABLED else ""
-    CYAN_BORDER = "\033[38;5;37m" if ENABLED else ""
-    PURPLE = "\033[38;5;141m" if ENABLED else ""
-    PURPLE_BOLD = "\033[1;38;5;141m" if ENABLED else ""
-    PURPLE_BG = "\033[48;5;54;97m" if ENABLED else ""
-    BORDER = "\033[38;5;238m" if ENABLED else ""
+    CYAN_BORDER = "\033[38;5;51m" if ENABLED else ""
+    PURPLE = "\033[38;5;177m" if ENABLED else ""
+    PURPLE_BOLD = "\033[1;38;5;177m" if ENABLED else ""
+    PURPLE_BG = "\033[48;5;55;97;1m" if ENABLED else ""
+    BORDER = "\033[38;5;39m" if ENABLED else ""
     BOLD = "\033[1m" if ENABLED else ""
-    DIM = "\033[38;5;244m" if ENABLED else ""
+    DIM = "\033[38;5;252m" if ENABLED else ""
     RESET = "\033[0m" if ENABLED else ""
 
 
 def enter_alt_screen() -> None:
     """Switch terminal into private full-screen alternate buffer and hide cursor."""
     if sys.stdout.isatty():
-        sys.stdout.write("\033[?1049h\033[?25l\033[H\033[2J")
+        sys.stdout.write("\033[?1049h\033[?25l\033[H\033[2J\033[3J")
         sys.stdout.flush()
 
 
@@ -188,7 +189,7 @@ def render_neo_menu(
     categories: list[dict],
     selected_flat_idx: int = 0,
 ) -> int:
-    """Fallback standard menu for deep submenus."""
+    """High-contrast sub-menu renderer."""
     flat_items = []
     for cat in categories:
         flat_items.extend(cat["items"])
@@ -233,7 +234,7 @@ def render_neo_menu(
                     if current_flat == idx:
                         pointer = f"{UIColors.PURPLE_BOLD}❯{UIColors.RESET}"
                         lbl_styled = f"{UIColors.PURPLE_BG} {label} {UIColors.RESET}"
-                        desc_styled = f"{UIColors.PURPLE}{desc}{UIColors.RESET}"
+                        desc_styled = f"{UIColors.WHITE}{desc}{UIColors.RESET}"
                         lines.append(f"{pad_left}{pointer} {lbl_styled}{pad_str}{desc_styled}")
                     else:
                         lbl_styled = f"{UIColors.WHITE}{label}{UIColors.RESET}"
@@ -250,9 +251,19 @@ def render_neo_menu(
             content_height = len(lines)
             top_pad = max(1, (rows - content_height) // 2)
 
+            # Build full-terminal buffer to cleanly erase any ghosted text
+            full_frame = ["\033[H\033[2J\033[3J"]
+            for _ in range(top_pad):
+                full_frame.append(" " * cols)
+            for l in lines:
+                v = visible_len(l)
+                full_frame.append(l + (" " * max(0, cols - v)))
+            bottom_pad = max(0, rows - top_pad - content_height)
+            for _ in range(bottom_pad):
+                full_frame.append(" " * cols)
+
             if sys.stdout.isatty():
-                sys.stdout.write("\033[H\033[2J")
-                sys.stdout.write("\n" * top_pad + "\n".join(lines) + "\n")
+                sys.stdout.write("\n".join(full_frame) + "\n")
                 sys.stdout.flush()
             else:
                 os.system("cls" if os.name == "nt" else "clear")
@@ -285,6 +296,8 @@ def render_dashboard_ui(
 ) -> tuple[int, int, str]:
     """
     Renders the modern two-pane cyber-dashboard layout matching the visual reference:
+    - High-contrast typography (bright white text, silver/light-gray labels, vivid neon accents)
+    - Full screen clearing with space padding to eliminate any terminal text bleeding
     - Top title bar with adblab branding, version, and device connection badge
     - Upper telemetry card with specs, slogan, and ASCII Android mascot
     - Left sidebar for tabbed category navigation
@@ -326,7 +339,7 @@ def render_dashboard_ui(
             # Column calculations
             w3 = 24
             rem = W - 4 - w3
-            w1 = int(rem * 0.48)
+            w1 = int(rem * 0.46)
             w2 = rem - w1
 
             L_W = 26 if W < 90 else 28
@@ -358,11 +371,11 @@ def render_dashboard_ui(
 
             slogan_lines = [
                 "",
-                f"{UIColors.DIM}Inspect  •  Debug  •  Secure{UIColors.RESET}",
+                f"{UIColors.WHITE}Inspect  •  Debug  •  Secure{UIColors.RESET}",
                 f"{UIColors.PURPLE_BOLD}Your Android. Your Control.{UIColors.RESET}",
                 "",
-                f"{UIColors.DIM}Use [Tab] / [Left/Right] to{UIColors.RESET}",
-                f"{UIColors.DIM}toggle sidebar and actions{UIColors.RESET}",
+                f"{UIColors.DIM}Tab / Left / Right to switch{UIColors.RESET}",
+                f"{UIColors.DIM}1-4 or Enter to select{UIColors.RESET}",
                 "",
             ]
 
@@ -370,7 +383,7 @@ def render_dashboard_ui(
 
             # 1. Top Header Box
             badge = f" {UIColors.GREEN}● Device Connected{UIColors.RESET} " if is_connected else f" {UIColors.RED}○ Disconnected{UIColors.RESET} "
-            header_left = f" {UIColors.GREEN_BOLD}adblab{UIColors.RESET} {UIColors.BORDER}│{UIColors.RESET} {UIColors.DIM}v{version}{UIColors.RESET} {UIColors.BORDER}│{UIColors.RESET} {UIColors.WHITE}Android Diagnostics Suite{UIColors.RESET} "
+            header_left = f" {UIColors.GREEN_BOLD}adblab{UIColors.RESET} {UIColors.BORDER}│{UIColors.RESET} {UIColors.DIM}v{version}{UIColors.RESET} {UIColors.BORDER}│{UIColors.RESET} {UIColors.WHITE_BOLD}Android Diagnostics Suite{UIColors.RESET} "
             mid_dash_count = W - 4 - visible_len(header_left) - visible_len(badge)
             lines.append(f"{pad_left}{UIColors.CYAN_BORDER}╭─{UIColors.RESET}{header_left}{UIColors.CYAN_BORDER}{'─' * max(0, mid_dash_count)}{UIColors.RESET}{badge}{UIColors.CYAN_BORDER}─╮{UIColors.RESET}")
 
@@ -473,9 +486,19 @@ def render_dashboard_ui(
             content_height = len(lines)
             top_pad = max(0, (rows - content_height) // 2)
 
+            # Build full-terminal buffer to cleanly erase any ghosted text
+            full_frame = ["\033[H\033[2J\033[3J"]
+            for _ in range(top_pad):
+                full_frame.append(" " * cols)
+            for l in lines:
+                v = visible_len(l)
+                full_frame.append(l + (" " * max(0, cols - v)))
+            bottom_pad = max(0, rows - top_pad - content_height)
+            for _ in range(bottom_pad):
+                full_frame.append(" " * cols)
+
             if sys.stdout.isatty():
-                sys.stdout.write("\033[H\033[2J")
-                sys.stdout.write("\n" * top_pad + "\n".join(lines) + "\n")
+                sys.stdout.write("\n".join(full_frame) + "\n")
                 sys.stdout.flush()
             else:
                 os.system("cls" if os.name == "nt" else "clear")
