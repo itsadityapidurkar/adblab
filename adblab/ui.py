@@ -40,7 +40,7 @@ def read_key() -> str:
             return ch.decode("utf-8")
         except UnicodeDecodeError:
             return ""
-    elif termios and tty:
+    elif termios and tty and sys.stdin.isatty():
         fd = sys.stdin.fileno()
         old = termios.tcgetattr(fd)
         try:

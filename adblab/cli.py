@@ -18,12 +18,22 @@ from adblab.ui import (
     UIColors,
     enter_alt_screen,
     leave_alt_screen,
+    read_key,
     render_neo_menu,
 )
 
 
 def press_enter_to_continue() -> None:
-    input(f"\n  {UIColors.DIM}Press Enter to return...{UIColors.RESET}")
+    sys.stdout.write(f"\n  {UIColors.DIM}Press Enter or any key to return...{UIColors.RESET}")
+    sys.stdout.flush()
+    while True:
+        k = read_key()
+        if k in ("ENTER", "ESC", "UP", "DOWN", "LEFT", "RIGHT", " "):
+            break
+        elif k == "CTRL_C":
+            sys.exit(0)
+        elif k:  # Any other typed key cleanly returns without printing escape sequences
+            break
 
 
 def get_connected_devices() -> list[dict]:
