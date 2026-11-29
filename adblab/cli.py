@@ -630,9 +630,9 @@ def main_dashboard() -> None:
                 if "level:" in l:
                     level = l.split(":")[-1].strip() + "%"
             model_str = f" [{model.strip()} · Battery {level}]" if model else ""
-            device_line = f"{UIColors.WHITE}DEVICE  {UIColors.BRIGHT_WHITE}● {active[0]['id']}{model_str}{UIColors.RESET}"
+            device_line = f"{UIColors.WHITE}DEVICE  {UIColors.BRIGHT_GREEN}● {active[0]['id']}{model_str}{UIColors.RESET}"
         else:
-            device_line = f"{UIColors.WHITE}DEVICE  ○ No device connected (select Wireless Debugging below){UIColors.RESET}"
+            device_line = f"{UIColors.WHITE}DEVICE  {UIColors.BRIGHT_RED}○ No device connected (select Wireless Debugging below){UIColors.RESET}"
 
         categories = [
             {

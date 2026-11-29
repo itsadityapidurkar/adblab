@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: adblab
-Version: 0.4.1
+Version: 0.4.2
 Summary: All-in-one Android Debug Bridge (ADB) toolkit for wireless debugging, device management, and diagnostics.
 Author-email: Aditya Pidurkar <adityapidurkar01@gmail.com>
 License-Expression: MIT

@@ -79,6 +79,8 @@ class UIColors:
     BRIGHT_WHITE = "\033[1;97m" if ENABLED else ""
     RED = "\033[91m" if ENABLED else ""
     BRIGHT_RED = "\033[1;91m" if ENABLED else ""
+    GREEN = "\033[92m" if ENABLED else ""
+    BRIGHT_GREEN = "\033[1;92m" if ENABLED else ""
     BOLD = "\033[1m" if ENABLED else ""
     RESET = "\033[0m" if ENABLED else ""
 
