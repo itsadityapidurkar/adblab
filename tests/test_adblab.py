@@ -105,5 +105,16 @@ class TestUITheme(unittest.TestCase):
             pass
 
 
+class TestSecurityAndForensics(unittest.TestCase):
+    @patch("adblab.cli.run_on_device")
+    def test_security_submenus_callable(self, mock_rod):
+        from adblab.cli import submenu_forensics, submenu_security_audit
+        mock_rod.return_value = ("", "", 0)
+        # Calling functions with no connected devices exits cleanly
+        with patch("adblab.cli.select_target_device", return_value=None), patch("adblab.cli.press_enter_to_continue"):
+            submenu_security_audit()
+            submenu_forensics()
+
+
 if __name__ == "__main__":
     unittest.main()

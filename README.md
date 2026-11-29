@@ -12,11 +12,23 @@ Cross-platform support for **Linux**, **macOS**, and **Windows**.
 
 ## Features
 
-- **Zero-Manual-Typing**: Discovers Android devices broadcasting on your local Wi-Fi network using mDNS (`_adb-tls-connect._tcp` and `_adb-tls-pairing._tcp`).
-- **Interactive Menu**: Automatically lists available devices; select your target phone with a single keypress.
-- **Smart Pairing Wizard**: Detects if your machine hasn't been paired yet and guides you through entering the 6-digit pairing code.
-- **Cross-Platform**: Automatically locates the Android SDK `adb` binary across standard installation directories on Linux, macOS, and Windows.
-- **Zero Heavy Dependencies**: Pure standard library implementation.
+- **Cybersecurity & Security Auditing**:
+  - **App Permission Inspector**: Deep permission auditing for user and system APKs.
+  - **MITM HTTP Proxy Switch**: Set and reset device-wide proxy (`settings put global http_proxy`) for Burp Suite & OWASP ZAP.
+  - **Custom CA Certificate Installer**: Push CA certs directly to device security storage.
+- **Forensics & Reverse Engineering**:
+  - **APK Extractor & Puller**: Extract base APKs directly to PC for decompilation with `jadx`.
+  - **SharedPrefs & Database Dumper**: Read application sandboxed preferences and databases (`run-as`).
+  - **Root & Sandbox Integrity Check**: Instant detection of `su`, Magisk, `test-keys`, and SELinux enforcement status.
+  - **Clipboard Monitor**: Check device clipboard buffer for sensitive data.
+- **Hardware & Radio Reconnaissance**:
+  - **Radio & Cellular Telemetry**: Inspect carrier, SIM state, operator numeric, and telephony signal metrics.
+  - **Wi-Fi Reconnaissance**: Scan active Wi-Fi link parameters, SSID, BSSID, and RSSI levels.
+- **System & Automation**:
+  - **Package Freezer / Debloater**: Freeze (`pm disable-user`) and restore packages without uninstalling.
+  - **Live Process Watchdog**: Inspect top CPU and memory consumers.
+  - **Touch Macro Recorder & Replay**: Capture gesture events (`getevent`) and replay automated sequences (`sendevent`).
+  - **Full-Screen Alternate Buffer**: Runs in an exclusive terminal buffer (like `htop`/`nano`) and cleans up on exit.
 
 ---
 

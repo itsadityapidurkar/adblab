@@ -271,6 +271,8 @@ def submenu_device_info() -> None:
                 {"label": "Battery Health & Status", "desc": "Level, temperature, voltage, charge state"},
                 {"label": "Display & Resolution", "desc": "Screen density (DPI) and physical resolution"},
                 {"label": "Network & IP Information", "desc": "Interfaces, local subnet IP, routing table"},
+                {"label": "Cellular & Radio Telemetry", "desc": "Carrier, SIM state, signal levels, operator codes"},
+                {"label": "Wi-Fi Reconnaissance", "desc": "Current SSID, BSSID, link speed, RSSI signal"},
                 {"label": "Power & Reboot Controls", "desc": "Normal restart, recovery, bootloader/fastboot"},
                 {"label": "Back to Main Menu", "desc": "Return to primary dashboard"},
             ]
@@ -279,7 +281,7 @@ def submenu_device_info() -> None:
 
     while True:
         idx = render_neo_menu("adblab · telemetry", f"DEVICE  {UIColors.GREEN}● {target}{UIColors.RESET}", cats)
-        if idx in (-1, 5):
+        if idx in (-1, 7):
             break
         elif idx == 0:
             print(f"\n  {UIColors.BOLD}{UIColors.WHITE}System Specifications{UIColors.RESET}")
@@ -320,6 +322,37 @@ def submenu_device_info() -> None:
             press_enter_to_continue()
 
         elif idx == 4:
+            print(f"\n  {UIColors.BOLD}{UIColors.WHITE}Cellular & Radio Telemetry{UIColors.RESET}")
+            operator, _, _ = run_on_device(["shell", "getprop", "gsm.operator.alpha"], target)
+            sim_state, _, _ = run_on_device(["shell", "getprop", "gsm.sim.state"], target)
+            numeric, _, _ = run_on_device(["shell", "getprop", "gsm.operator.numeric"], target)
+            net_type, _, _ = run_on_device(["shell", "getprop", "gsm.network.type"], target)
+            print(f"  Operator Name       : {UIColors.BOLD}{operator or 'N/A'}{UIColors.RESET}")
+            print(f"  Operator Numeric    : {UIColors.BOLD}{numeric or 'N/A'}{UIColors.RESET}")
+            print(f"  SIM State           : {UIColors.BOLD}{sim_state or 'N/A'}{UIColors.RESET}")
+            print(f"  Network Type        : {UIColors.BOLD}{net_type or 'N/A'}{UIColors.RESET}")
+            out, _, _ = run_on_device(["shell", "dumpsys", "telephony.registry"], target)
+            for l in out.splitlines():
+                if any(w in l for w in ("mSignalStrength", "mDataConnectionState", "mServiceState")):
+                    print(f"  · {l.strip()[:90]}")
+            press_enter_to_continue()
+
+        elif idx == 5:
+            print(f"\n  {UIColors.BOLD}{UIColors.WHITE}Wi-Fi Reconnaissance & Link State{UIColors.RESET}")
+            wifi_out, _, _ = run_on_device(["shell", "dumpsys", "wifi"], target)
+            relevant = []
+            for l in wifi_out.splitlines():
+                l_strip = l.strip()
+                if any(w in l_strip for w in ("mNetworkInfo", "mWifiInfo", "SSID:", "BSSID:", "RSSI:", "Link speed:")):
+                    relevant.append(l_strip)
+            if relevant:
+                for line in relevant[:15]:
+                    print(f"  · {line}")
+            else:
+                print("  No active Wi-Fi link information found or service unavailable.")
+            press_enter_to_continue()
+
+        elif idx == 6:
             sub_cats = [
                 {
                     "header": "REBOOT MODES",
@@ -365,6 +398,8 @@ def submenu_app_manager() -> None:
                 {"label": "Launch App", "desc": "Trigger an application's launcher activity"},
                 {"label": "Force Stop App", "desc": "Terminate a running app process instantly"},
                 {"label": "Clear App Data", "desc": "Reset app storage and cache (pm clear)"},
+                {"label": "Freeze App (Disable)", "desc": "Disable package without uninstalling (pm disable-user)"},
+                {"label": "Unfreeze App (Enable)", "desc": "Re-enable previously disabled package (pm enable)"},
                 {"label": "Back to Main Menu", "desc": "Return to primary dashboard"},
             ]
         }
@@ -372,7 +407,7 @@ def submenu_app_manager() -> None:
 
     while True:
         idx = render_neo_menu("adblab · application manager", f"DEVICE  {UIColors.GREEN}● {target}{UIColors.RESET}", cats)
-        if idx in (-1, 7):
+        if idx in (-1, 9):
             break
         elif idx == 0:
             out, _, _ = run_on_device(["shell", "pm", "list", "packages", "-3"], target)
@@ -427,6 +462,20 @@ def submenu_app_manager() -> None:
             pkg = input("\n  Enter package name to clear data: ").strip()
             if pkg:
                 out, err, _ = run_on_device(["shell", "pm", "clear", pkg], target)
+                print(f"  {out or err}")
+            press_enter_to_continue()
+
+        elif idx == 7:
+            pkg = input("\n  Enter package name to freeze/disable: ").strip()
+            if pkg:
+                out, err, _ = run_on_device(["shell", "pm", "disable-user", "--user", "0", pkg], target)
+                print(f"  {out or err}")
+            press_enter_to_continue()
+
+        elif idx == 8:
+            pkg = input("\n  Enter package name to unfreeze/enable: ").strip()
+            if pkg:
+                out, err, _ = run_on_device(["shell", "pm", "enable", pkg], target)
                 print(f"  {out or err}")
             press_enter_to_continue()
 
@@ -507,6 +556,8 @@ def submenu_screen_tools() -> None:
                 {"label": "Take Instant Screenshot", "desc": "Capture screen and save directly to current PC folder"},
                 {"label": "Record Video Screen (MP4)", "desc": "Record phone screen activity for a set duration"},
                 {"label": "Live Screen Mirror (scrcpy)", "desc": "Launch low-latency mirror session (if scrcpy is installed)"},
+                {"label": "Record Touch Input (getevent)", "desc": "Capture touch/gesture events for automation"},
+                {"label": "Replay Touch Input (sendevent)", "desc": "Replay previously recorded gestures on phone"},
                 {"label": "Back to Main Menu", "desc": "Return to primary dashboard"},
             ]
         }
@@ -514,7 +565,7 @@ def submenu_screen_tools() -> None:
 
     while True:
         idx = render_neo_menu("adblab · screen tools", f"DEVICE  {UIColors.GREEN}● {target}{UIColors.RESET}", cats)
-        if idx in (-1, 3):
+        if idx in (-1, 5):
             break
         elif idx == 0:
             ts = int(time.time())
@@ -549,6 +600,52 @@ def submenu_screen_tools() -> None:
                 print(f"\n  {UIColors.RED}[!] scrcpy not found.{UIColors.RESET} Install via: sudo apt install scrcpy")
             press_enter_to_continue()
 
+        elif idx == 3:
+            adb_path = find_adb()
+            out_file = input("\n  Enter output file to save touch events [touch_macro.txt]: ").strip() or "touch_macro.txt"
+            print(f"  {UIColors.YELLOW}[*] Recording touch events... Touch the screen now. Press Ctrl+C when finished.{UIColors.RESET}")
+            try:
+                with open(out_file, "w", encoding="utf-8") as f:
+                    proc = subprocess.Popen([adb_path, "-s", target, "shell", "getevent", "-tt"], stdout=f)
+                    try:
+                        proc.wait()
+                    except KeyboardInterrupt:
+                        proc.terminate()
+                print(f"  {UIColors.GREEN}[+] Touch input saved to {os.path.abspath(out_file)}{UIColors.RESET}")
+            except OSError as e:
+                print(f"  {UIColors.RED}[-] Recording error: {e}{UIColors.RESET}")
+            press_enter_to_continue()
+
+        elif idx == 4:
+            in_file = input("\n  Enter touch events file to replay [touch_macro.txt]: ").strip() or "touch_macro.txt"
+            if not os.path.isfile(in_file):
+                print(f"  {UIColors.RED}[!] Macro file not found: {in_file}{UIColors.RESET}")
+            else:
+                print(f"  [*] Parsing and replaying touch events from {in_file}...")
+                with open(in_file, "r", encoding="utf-8", errors="ignore") as f:
+                    lines = f.readlines()
+                cmds = []
+                for line in lines:
+                    parts = line.strip().split(":")
+                    if len(parts) >= 2:
+                        dev = parts[0].strip()
+                        args = parts[1].strip().split()
+                        if len(args) == 3:
+                            try:
+                                t_type = str(int(args[0], 16))
+                                t_code = str(int(args[1], 16))
+                                t_val = str(int(args[2], 16))
+                                cmds.append(f"sendevent {dev} {t_type} {t_code} {t_val}")
+                            except ValueError:
+                                continue
+                if cmds:
+                    batch = "; ".join(cmds[:200])
+                    run_on_device(["shell", batch], target)
+                    print(f"  {UIColors.GREEN}[+] Replayed {min(len(cmds), 200)} touch event commands.{UIColors.RESET}")
+                else:
+                    print("  No valid getevent events found in file.")
+            press_enter_to_continue()
+
 
 # -------------------------------------------------------------
 # Module: Shell & Diagnostics
@@ -568,7 +665,7 @@ def submenu_diagnostics() -> None:
                 {"label": "Stream Real-time Logcat", "desc": "Live output of system and application logs"},
                 {"label": "Dump Recent Crash Errors", "desc": "Show error-level logs from logcat (*:E)"},
                 {"label": "Clear Logcat Buffer", "desc": "Clear old logs on device buffer"},
-                {"label": "Top Processes (CPU/RAM)", "desc": "View live process CPU and memory utilization"},
+                {"label": "Live Process Watchdog (top)", "desc": "Live process table with PID, CPU, and memory stats"},
                 {"label": "Back to Main Menu", "desc": "Return to primary dashboard"},
             ]
         }
@@ -626,6 +723,160 @@ def submenu_diagnostics() -> None:
 
 
 # -------------------------------------------------------------
+# Module: Security Auditing
+# -------------------------------------------------------------
+
+def submenu_security_audit() -> None:
+    target = select_target_device()
+    if not target:
+        press_enter_to_continue()
+        return
+
+    cats = [
+        {
+            "header": "SECURITY & AUDITING OPERATIONS",
+            "items": [
+                {"label": "App Permission Inspector", "desc": "Audit granted & requested permissions for any package"},
+                {"label": "Configure HTTP Proxy (MITM)", "desc": "Route device traffic to Burp / OWASP ZAP (ip:port)"},
+                {"label": "Reset / Disable Proxy", "desc": "Clear active global HTTP proxy settings"},
+                {"label": "Install Custom CA Certificate", "desc": "Push PEM/DER certificate to device security store"},
+                {"label": "Back to Main Menu", "desc": "Return to primary dashboard"},
+            ]
+        }
+    ]
+
+    while True:
+        idx = render_neo_menu("adblab · security audit", f"DEVICE  {UIColors.GREEN}● {target}{UIColors.RESET}", cats)
+        if idx in (-1, 4):
+            break
+        elif idx == 0:
+            pkg = input("\n  Enter package name to audit permissions: ").strip()
+            if pkg:
+                print(f"\n  {UIColors.BOLD}{UIColors.WHITE}Auditing Permissions for {pkg}:{UIColors.RESET}")
+                out, _, _ = run_on_device(["shell", "dumpsys", "package", pkg], target)
+                lines = out.splitlines()
+                perm_section = False
+                found_any = False
+                for line in lines:
+                    if "requested permissions:" in line.lower() or "runtime permissions:" in line.lower() or "install permissions:" in line.lower():
+                        perm_section = True
+                        print(f"\n  {UIColors.YELLOW}[+] {line.strip()}{UIColors.RESET}")
+                        continue
+                    if perm_section:
+                        if line.startswith(("    ", "\t")):
+                            l_strip = line.strip()
+                            if "granted=true" in l_strip.lower() or "permission." in l_strip.lower():
+                                print(f"    · {l_strip}")
+                                found_any = True
+                        else:
+                            perm_section = False
+                if not found_any:
+                    print("  No explicit runtime permissions discovered or package not installed.")
+            press_enter_to_continue()
+
+        elif idx == 1:
+            proxy_str = input("\n  Enter proxy host:port (e.g. 192.168.1.50:8080): ").strip()
+            if proxy_str:
+                out, err, _ = run_on_device(["shell", "settings", "put", "global", "http_proxy", proxy_str], target)
+                if not err:
+                    print(f"  {UIColors.GREEN}[+] Global HTTP proxy set to: {proxy_str}{UIColors.RESET}")
+                else:
+                    print(f"  {UIColors.RED}[-] Error: {err}{UIColors.RESET}")
+            press_enter_to_continue()
+
+        elif idx == 2:
+            out, err, _ = run_on_device(["shell", "settings", "put", "global", "http_proxy", ":0"], target)
+            print(f"  {UIColors.GREEN}[+] Global HTTP proxy reset to direct connection.{UIColors.RESET}")
+            press_enter_to_continue()
+
+        elif idx == 3:
+            cert_path = os.path.expanduser(input("\n  Enter local path to CA certificate (.cer, .crt, .pem): ").strip())
+            if not os.path.isfile(cert_path):
+                print(f"  {UIColors.RED}[!] File not found: {cert_path}{UIColors.RESET}")
+            else:
+                dest = f"/data/local/tmp/{os.path.basename(cert_path)}"
+                print(f"  [*] Pushing certificate to {dest}...")
+                run_on_device(["push", cert_path, dest], target)
+                print(f"  {UIColors.GREEN}[+] Certificate delivered to: {dest}{UIColors.RESET}")
+                print(f"  {UIColors.DIM}Note: On non-rooted devices, install via: Settings -> Security -> Install from storage.{UIColors.RESET}")
+            press_enter_to_continue()
+
+
+# -------------------------------------------------------------
+# Module: Forensics & Reverse Engineering
+# -------------------------------------------------------------
+
+def submenu_forensics() -> None:
+    target = select_target_device()
+    if not target:
+        press_enter_to_continue()
+        return
+
+    cats = [
+        {
+            "header": "FORENSICS & REVERSE ENGINEERING",
+            "items": [
+                {"label": "APK Extractor & Puller", "desc": "Locate and download installed APK to PC for decompilation"},
+                {"label": "SharedPrefs & SQLite Dumper", "desc": "Extract application sandboxed configs & SQLite databases"},
+                {"label": "Root & Sandbox Integrity Check", "desc": "Detect su binaries, test-keys, Magisk, SELinux status"},
+                {"label": "Live Clipboard Monitor", "desc": "Inspect clipboard contents for credentials and OTPs"},
+                {"label": "Back to Main Menu", "desc": "Return to primary dashboard"},
+            ]
+        }
+    ]
+
+    while True:
+        idx = render_neo_menu("adblab · forensics & RE", f"DEVICE  {UIColors.GREEN}● {target}{UIColors.RESET}", cats)
+        if idx in (-1, 4):
+            break
+        elif idx == 0:
+            pkg = input("\n  Enter package name to extract APK: ").strip()
+            if pkg:
+                print(f"  [*] Querying APK path for {pkg}...")
+                out, _, _ = run_on_device(["shell", "pm", "path", pkg], target)
+                apk_paths = [l.replace("package:", "").strip() for l in out.splitlines() if "package:" in l]
+                if not apk_paths:
+                    print(f"  {UIColors.RED}[!] Package not found or path unavailable.{UIColors.RESET}")
+                else:
+                    for remote_apk in apk_paths:
+                        local_name = f"./{pkg}_{os.path.basename(remote_apk)}"
+                        print(f"  [*] Pulling {remote_apk} -> {local_name}...")
+                        run_on_device(["pull", remote_apk, local_name], target)
+                        print(f"  {UIColors.GREEN}[+] Extracted: {os.path.abspath(local_name)}{UIColors.RESET}")
+            press_enter_to_continue()
+
+        elif idx == 1:
+            pkg = input("\n  Enter package name to dump shared_prefs/databases: ").strip()
+            if pkg:
+                print(f"  [*] Attempting to read sandboxed storage for {pkg}...")
+                prefs_out, _, _ = run_on_device(["shell", "run-as", pkg, "ls", "-la", "shared_prefs"], target)
+                db_out, _, _ = run_on_device(["shell", "run-as", pkg, "ls", "-la", "databases"], target)
+                print(f"\n  {UIColors.BOLD}{UIColors.WHITE}shared_prefs:{UIColors.RESET}\n{prefs_out or 'None or permission restricted.'}")
+                print(f"\n  {UIColors.BOLD}{UIColors.WHITE}databases:{UIColors.RESET}\n{db_out or 'None or permission restricted.'}")
+            press_enter_to_continue()
+
+        elif idx == 2:
+            print(f"\n  {UIColors.BOLD}{UIColors.WHITE}Root & Sandbox Integrity Assessment:{UIColors.RESET}")
+            su_check, _, _ = run_on_device(["shell", "which", "su"], target)
+            magisk_check, _, _ = run_on_device(["shell", "which", "magisk"], target)
+            build_tags, _, _ = run_on_device(["shell", "getprop", "ro.build.tags"], target)
+            selinux, _, _ = run_on_device(["shell", "getenforce"], target)
+            print(f"  su binary present   : {UIColors.RED if su_check else UIColors.GREEN}{'YES (' + su_check + ')' if su_check else 'No'}{UIColors.RESET}")
+            print(f"  Magisk binary       : {UIColors.RED if magisk_check else UIColors.GREEN}{'YES (' + magisk_check + ')' if magisk_check else 'No'}{UIColors.RESET}")
+            print(f"  Build Tags          : {UIColors.YELLOW if 'test-keys' in build_tags else UIColors.GREEN}{build_tags or 'release-keys'}{UIColors.RESET}")
+            print(f"  SELinux Enforcement : {UIColors.GREEN if 'Enforcing' in selinux else UIColors.RED}{selinux or 'Unknown'}{UIColors.RESET}")
+            press_enter_to_continue()
+
+        elif idx == 3:
+            print(f"\n  {UIColors.BOLD}{UIColors.WHITE}Inspecting Device Clipboard Buffer...{UIColors.RESET}")
+            clip, _, _ = run_on_device(["shell", "cmd", "clipboard", "get"], target)
+            if not clip:
+                clip, _, _ = run_on_device(["shell", "service", "call", "clipboard", "2"], target)
+            print(f"  Clipboard Data:\n  {clip or 'Empty or access denied by Android security policy.'}")
+            press_enter_to_continue()
+
+
+# -------------------------------------------------------------
 # Primary Modern Neo-Minimalist Dashboard
 # -------------------------------------------------------------
 
@@ -663,12 +914,19 @@ def main_dashboard() -> None:
                 ]
             },
             {
+                "header": "SECURITY & FORENSICS",
+                "items": [
+                    {"label": "Security Auditing", "desc": "Permissions, MITM HTTP proxy, custom CA cert", "action": "security"},
+                    {"label": "Forensics & RE", "desc": "APK puller, SharedPrefs/DB dump, root detection", "action": "forensics"},
+                ]
+            },
+            {
                 "header": "SYSTEM & OPS",
                 "items": [
-                    {"label": "Device Telemetry", "desc": "Hardware specs, thermals, reboot", "action": "telemetry"},
+                    {"label": "Device Telemetry", "desc": "Hardware specs, thermals, radio, reboot", "action": "telemetry"},
                     {"label": "Application Manager", "desc": "Install APK, uninstall, freeze, clear", "action": "apps"},
                     {"label": "Storage & File Transfer", "desc": "Push / pull files to /sdcard/", "action": "files"},
-                    {"label": "Screen Recording", "desc": "Capture PNG, stream scrcpy, MP4", "action": "screen"},
+                    {"label": "Screen & Touch Automation", "desc": "Capture PNG, MP4, scrcpy, touch macros", "action": "screen"},
                 ]
             },
             {
@@ -689,7 +947,7 @@ def main_dashboard() -> None:
             selected_flat_idx=selected_index
         )
 
-        if choice in (-1, 10):
+        if choice in (-1, 12):
             print(f"\n  {UIColors.DIM}Exiting adblab.{UIColors.RESET}\n")
             break
 
@@ -707,14 +965,18 @@ def main_dashboard() -> None:
             print(f"  {out or err}")
             press_enter_to_continue()
         elif choice == 3:
-            submenu_device_info()
+            submenu_security_audit()
         elif choice == 4:
-            submenu_app_manager()
+            submenu_forensics()
         elif choice == 5:
-            submenu_file_manager()
+            submenu_device_info()
         elif choice == 6:
-            submenu_screen_tools()
+            submenu_app_manager()
         elif choice == 7:
+            submenu_file_manager()
+        elif choice == 8:
+            submenu_screen_tools()
+        elif choice == 9:
             # Directly spawn shell
             target = select_target_device()
             if target:
@@ -726,9 +988,9 @@ def main_dashboard() -> None:
                 enter_alt_screen()
             else:
                 press_enter_to_continue()
-        elif choice == 8:
+        elif choice == 10:
             submenu_diagnostics()
-        elif choice == 9:
+        elif choice == 11:
             print(f"\n  {UIColors.YELLOW}[*] Restarting ADB server...{UIColors.RESET}")
             run_adb(["kill-server"])
             time.sleep(1)
